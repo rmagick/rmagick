@@ -979,7 +979,7 @@ Image_add_compose_mask(VALUE self, VALUE mask)
 
 
 /**
- * Adds random noise to the image.
+ * Adds random noise to the image. The alpha channel is not changed.
  *
  * @param noise [Magick::NoiseType] the noise
  * @return [Magick::Image] a new image
@@ -997,11 +997,15 @@ Image_add_noise(VALUE self, VALUE noise)
 
     exception = AcquireExceptionInfo();
 #if defined(IMAGEMAGICK_7)
-    DECLARE_GVL_CALL(call, AddNoiseImage, image, noise_type, 1.0, exception);
+    BEGIN_CHANNEL_CLONE(masked, image, (image->channel_mask & ~AlphaChannel));
+    DECLARE_GVL_CALL(call, AddNoiseImage, masked, noise_type, 1.0, exception);
+    new_image = call.read(self).destroy(masked).release(exception).run<Image *>();
+    CHANGE_RESULT_CHANNEL_MASK(new_image);
+    END_CHANNEL_CLONE(masked);
 #else
     DECLARE_GVL_CALL(call, AddNoiseImage, image, noise_type, exception);
-#endif
     new_image = call.read(self).release(exception).run<Image *>();
+#endif
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
 
