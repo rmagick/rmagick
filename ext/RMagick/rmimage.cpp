@@ -3675,7 +3675,8 @@ Image_colorize(int argc, VALUE *argv, VALUE self)
  * @overload colormap(index, new_color)
  *   @param index [Numeric] A number between 0 and the number of colors in the color map. If the
  *     image has no color map, it is created. If the value is out of range, the color map grows to
- *     include the index, and the other new entries are initialized to zero.
+ *     include the index, and the other new entries are initialized to zero. An index of 65536 or
+ *     more (256 or more with a Q8 build of ImageMagick) raises an IndexError.
  *   @param new_color [Magick::Pixel, String] the color. A color name is converted to CMYK for a CMYK image.
  *   @return [String] the name of the color that new_color replaces
  *
@@ -3698,7 +3699,9 @@ Image_colormap(int argc, VALUE *argv, VALUE self)
     }
 
     idx = NUM2ULONG(argv[0]);
-    if (idx > QuantumRange)
+    // A color map holds at most MaxColormapSize colors, which is QuantumRange + 1
+    // only up to Q16.
+    if (idx >= MaxColormapSize)
     {
         rb_raise(rb_eIndexError, "index out of range");
     }

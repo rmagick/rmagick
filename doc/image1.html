@@ -2855,7 +2855,8 @@ Magick::Image.new(10, 10).channel_entropy #=&gt; [0.0]
 
         <dd>
           A number between 0 and the number of colors in the color map. When reading a color, <code>colormap</code> raises an IndexError if the value is out
-          of range. When setting a color, the color map grows to include the index, and the other new entries are initialized to zero. You can get the
+          of range. When setting a color, the color map grows to include the index, and the other new entries are initialized to zero. An index of
+          65536 or more (256 or more with a Q8 build of ImageMagick) raises an IndexError, as a color map holds no more colors. You can get the
           number of colors in the color map from the <a href="imageattrs.html#colors">colors</a> attribute.
         </dd>
 
