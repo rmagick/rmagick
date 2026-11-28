@@ -257,6 +257,55 @@ RSpec.describe Magick::Image, if: offloading do
       expect(image.negate.pixel_color(0, 0).to_color).to eq(red_image.negate.pixel_color(0, 0).to_color)
     end
 
+    it "releases the copies of a call when the respond_to? of the scheduler raises", if: offloading && !Gem.win_platform? do
+      raising = Class.new(OffloadingScheduler) do
+        def respond_to?(name, *)
+          raise IOError, "no answer" if name == :blocking_operation_wait
+
+          super
+        end
+      end
+      GC.start
+      before = pixel_cache_size
+
+      3.times do
+        image_list = Magick::ImageList.new
+        image_list << described_class.new(200, 200) << described_class.new(200, 200)
+        expect { raising.new.run { image_list.optimize_layers(Magick::OptimizeTransLayer) } }
+          .to raise_error(IOError, "no answer")
+        image_list.each(&:destroy!)
+      end
+      GC.start
+
+      expect(pixel_cache_size).to be <= before
+    end
+
+    it "does not let the scheduler destroy an image that a call uses while it is asked to offload the call" do
+      scheduler = Class.new(OffloadingScheduler) do
+        attr_accessor :victim, :error
+
+        def respond_to?(name, *)
+          if name == :blocking_operation_wait && victim
+            begin
+              victim.destroy!
+            rescue StandardError => e
+              self.error = e
+            end
+            self.victim = nil
+          end
+          super
+        end
+      end.new
+      image = red_image
+      scheduler.victim = image
+
+      result = scheduler.run { image.blur_image }
+
+      expect(scheduler.error).to in_use
+      expect(image).not_to be_destroyed
+      expect(result).to be_instance_of(described_class)
+    end
+
     it "drops the marks of the other fibers in the child of a fork", if: offloading && !Gem.win_platform? do
       changed = described_class.new(200, 200)
       other = described_class.new(200, 200)

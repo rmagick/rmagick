@@ -76,7 +76,7 @@ private:
     void check_frozen_images(ResultType type);
     void *call_body(ResultType type);
     struct offload_frame *new_frame();
-    void *offload(ResultType type);
+    void *offload(ResultType type, bool ask);
     void check_images_idle(ResultType type);
     void *call_here(ResultType type);
     void unwind(ResultType type, void *result, bool abandoned = false);

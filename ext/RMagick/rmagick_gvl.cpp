@@ -57,8 +57,11 @@ extern "C" int ruby_thread_has_gvl_p(void);
  * cache: an Image object takes one of its own, and a copy that RMagick makes
  * for one call shares it only with the image that the call marks. A call that
  * stays on its thread does not take the image for itself, so an image must
- * not be used by two threads without a scheduler at once. RMagick itself
- * reads and writes pixels through a cache view of its own.
+ * not be used by two threads without a scheduler at once. A call under a
+ * scheduler with a respond_to? of its own takes its images while it asks
+ * whether the scheduler offloads, since that Ruby code can raise or let
+ * another fiber run. RMagick itself reads and writes pixels through a cache
+ * view of its own.
  *
  * The child of a fork keeps none of the workers of the parent, so it drops
  * the marks of every fiber but the one that forked, whose calls go on in the
@@ -152,6 +155,11 @@ call_without_gvl(VALUE arg)
 
 static VALUE interrupt_mask = Qnil;
 static ID id_handle_interrupt;
+#if defined(RMAGICK_OFFLOAD_SAFE)
+static ID id_blocking_operation_wait;
+static ID id_respond_to;
+static ID id_respond_to_missing;
+#endif
 
 static VALUE
 call_without_gvl_block(RB_BLOCK_CALL_FUNC_ARGLIST(yielded_arg, arg))
@@ -560,21 +568,21 @@ offload_call(VALUE arg)
     return Qnil;
 }
 
-static int
-offload_p(void)
+// Whether the scheduler takes blocking operations, to call with rb_protect
+static VALUE
+scheduler_offloads(VALUE scheduler)
 {
-    static ID id_blocking_operation_wait = 0;
-    VALUE scheduler = rb_fiber_scheduler_current();
+    return rb_respond_to(scheduler, id_blocking_operation_wait) ? Qtrue : Qfalse;
+}
 
-    if (scheduler == Qnil)
-    {
-        return 0;
-    }
-    if (!id_blocking_operation_wait)
-    {
-        id_blocking_operation_wait = rb_intern("blocking_operation_wait");
-    }
-    return rb_respond_to(scheduler, id_blocking_operation_wait);
+// Whether rb_respond_to asks the scheduler without running Ruby code
+static bool
+scheduler_responds_in_c(VALUE scheduler)
+{
+    VALUE klass = CLASS_OF(scheduler);
+
+    return rb_method_basic_definition_p(klass, id_respond_to)
+           && rb_method_basic_definition_p(klass, id_respond_to_missing);
 }
 #endif
 
@@ -595,6 +603,11 @@ rm_gvl_init(void)
     rb_ractor_make_shareable(interrupt_mask);
 #endif
     id_handle_interrupt = rb_intern("handle_interrupt");
+#if defined(RMAGICK_OFFLOAD_SAFE)
+    id_blocking_operation_wait = rb_intern("blocking_operation_wait");
+    id_respond_to = rb_intern("respond_to?");
+    id_respond_to_missing = rb_intern("respond_to_missing?");
+#endif
 
     offloaded_key = rb_ractor_local_storage_ptr_newkey(&offloaded_type);
     main_entry = offloaded_entry();
@@ -1182,9 +1195,18 @@ void *
 rm_gvl_call::call_body(ResultType type)
 {
 #if defined(RMAGICK_OFFLOAD_SAFE)
-    if (!keep && offload_p())
+    VALUE scheduler = keep ? Qnil : rb_fiber_scheduler_current();
+
+    // A respond_to? of the scheduler's own can run Ruby code, which can raise
+    // or let another fiber run. Such a scheduler is asked in offload, once the
+    // call has marked its objects.
+    if (scheduler != Qnil && !scheduler_responds_in_c(scheduler))
     {
-        return offload(type);
+        return offload(type, true);
+    }
+    if (scheduler != Qnil && RTEST(scheduler_offloads(scheduler)))
+    {
+        return offload(type, false);
     }
     if (offloads_in_flight.load(std::memory_order_relaxed) != 0)
     {
@@ -1261,12 +1283,12 @@ rm_gvl_call::new_frame()
 
 
 void *
-rm_gvl_call::offload(ResultType type)
+rm_gvl_call::offload(ResultType type, bool ask)
 {
     offload_frame_t *frame = new_frame();
     offload_call_t call = { fp, args, NULL, frame, false, false };
     bool dropped;
-    int tag;
+    int tag = 0;
 
     if (!frame_acquire(offloaded_entry(), frame))
     {
@@ -1275,10 +1297,15 @@ rm_gvl_call::offload(ResultType type)
         raise_in_use();
     }
 
-    rb_protect(offload_call, (VALUE)&call, &tag);
-    if (!tag && !call.started && frame->linked)
+    // A call that the scheduler declines runs on this thread.
+    VALUE offloading = ask ? rb_protect(scheduler_offloads, rb_fiber_scheduler_current(), &tag) : Qtrue;
+    if (!tag && RTEST(offloading) && frame->linked)
     {
         rb_protect(offload_call, (VALUE)&call, &tag);
+        if (!tag && !call.started && frame->linked)
+        {
+            rb_protect(offload_call, (VALUE)&call, &tag);
+        }
     }
 
     dropped = !frame_release(offloaded_entry(), frame);
@@ -1295,7 +1322,8 @@ rm_gvl_call::offload(ResultType type)
     }
     if (tag)
     {
-        // The scheduler raised into this fiber after the worker finished.
+        // The scheduler raised when asked, or into this fiber after the worker
+        // finished.
         unwind(type, call.result);
         rb_jump_tag(tag);
     }
