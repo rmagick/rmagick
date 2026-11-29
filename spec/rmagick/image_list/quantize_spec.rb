@@ -27,6 +27,18 @@ RSpec.describe Magick::ImageList, "#quantize" do
     expect { image_list.quantize(128, Magick::RGBColorspace, true, 0, false, 'extra') }.to raise_error(ArgumentError)
   end
 
+  it 'uses RiemersmaDitherMethod for a dither of true' do
+    image_list = described_class.new
+    image_list << Magick::Image.new(64, 64, Magick::GradientFill.new(0, 0, 0, 64, 'red', 'blue'))
+
+    dithered = image_list.quantize(8, Magick::RGBColorspace, true).first.export_pixels
+    riemersma = image_list.quantize(8, Magick::RGBColorspace, Magick::RiemersmaDitherMethod).first.export_pixels
+    floyd_steinberg = image_list.quantize(8, Magick::RGBColorspace, Magick::FloydSteinbergDitherMethod).first.export_pixels
+
+    expect(dithered).to eq(riemersma)
+    expect(floyd_steinberg).not_to eq(riemersma)
+  end
+
   it "raises instead of returning the images unquantized when one of its calls fails" do
     image_list = described_class.new
     image_list << Magick::Image.new(64, 64, Magick::GradientFill.new(0, 0, 0, 64, "red", "blue"))
