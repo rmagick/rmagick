@@ -1181,7 +1181,8 @@ sync_linked_image_options(Image *images, Image *image, Info *info, VALUE image_a
  *   @param number_colors [Numeric] the maximum number of colors to use in the output images.
  *   @param colorspace [Magick::ColorspaceType] the colorspace to quantize in. The default quantizes
  *     an sRGB image in its own colorspace.
- *   @param dither [Magick::DitherMethod, Boolean] a DitherMethod value or true if you want apply dither.
+ *   @param dither [Magick::DitherMethod, Boolean] a DitherMethod value. true means
+ *     Magick::RiemersmaDitherMethod and false means NoDitherMethod.
  *   @param tree_depth [Numeric] specify the tree depth to use while quantizing.
  *   @param measure_error [Boolean] calculate quantization errors when quantizing the image.
  *   @return [Magick::ImageList] a new ImageList with quantized images
@@ -1212,7 +1213,7 @@ ImageList_quantize(int argc, VALUE *argv, VALUE self)
             }
             else
             {
-                quantize_info.dither_method = RTEST(argv[2]) ? UndefinedDitherMethod : NoDitherMethod;
+                quantize_info.dither_method = RTEST(argv[2]) ? RiemersmaDitherMethod : NoDitherMethod;
             }
 #else
             if (rb_obj_is_kind_of(argv[2], Class_DitherMethod))
