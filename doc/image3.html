@@ -2356,7 +2356,7 @@ res = img.resample(72)
 
       <h4>Arguments</h4>
 
-      <p>The radius and standard deviation of the Gaussian operator.</p>
+      <p>The radius and standard deviation of the Gaussian operator. The <span class="arg">sigma</span> cannot be 0.0.</p>
 
       <h4>Returns</h4>
 
@@ -2397,7 +2397,7 @@ res = img.resample(72)
       <dl>
         <dt>radius, sigma</dt>
 
-        <dd>The radius and standard deviation of the Gaussian operator.</dd>
+        <dd>The radius and standard deviation of the Gaussian operator. The <span class="arg">sigma</span> cannot be 0.0.</dd>
 
         <dt>channel...</dt>
 
@@ -2669,7 +2669,7 @@ img.properties['signature'] == sig                         #=&gt; true
       <dl>
         <dt>radius, sigma</dt>
 
-        <dd>The radius and sigma of the Gaussian operator</dd>
+        <dd>The radius and sigma of the Gaussian operator. The <span class="arg">sigma</span> cannot be 0.0.</dd>
 
         <dt>angle</dt>
 
@@ -3983,7 +3983,7 @@ img.distort(Magick::ScaleRotateTranslateDistortion, [0]).columns #=&gt; 100
 
         <dt>sigma</dt>
 
-        <dd>The standard deviation of the Gaussian operator. A good starting value is 1.0, which is the default.</dd>
+        <dd>The standard deviation of the Gaussian operator. A good starting value is 1.0, which is the default. This value cannot be 0.0.</dd>
 
         <dt>amount</dt>
 
@@ -4053,7 +4053,7 @@ img.distort(Magick::ScaleRotateTranslateDistortion, [0]).columns #=&gt; 100
 
         <dt>sigma</dt>
 
-        <dd>The standard deviation of the Gaussian operator. A good starting value is 1.0, which is the default.</dd>
+        <dd>The standard deviation of the Gaussian operator. A good starting value is 1.0, which is the default. This value cannot be 0.0.</dd>
 
         <dt>amount</dt>
 

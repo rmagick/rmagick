@@ -1931,6 +1931,8 @@ img.artifact('myapp:missing')  #=&gt; nil
         <code>blur_channel</code> selects a suitable radius for you.
       </p>
 
+      <p>The <span class="arg">sigma</span> cannot be 0.0.</p>
+
       <dl>
         <dt>channel...</dt>
 
@@ -1978,6 +1980,8 @@ img.artifact('myapp:missing')  #=&gt; nil
         For reasonable results, the <span class="arg">radius</span> should be larger than <span class="arg">sigma</span>. Use a
         <span class="arg">radius</span> of 0 and <code>blur_image</code> selects a suitable <span class="arg">radius</span> for you.
       </p>
+
+      <p>The <span class="arg">sigma</span> cannot be 0.0.</p>
 
       <h4>Returns</h4>
 
@@ -2409,7 +2413,10 @@ Magick::Image.new(10, 10).channel_entropy #=&gt; [0.0]
 
         <dt>sigma</dt>
 
-        <dd class="imquote">The standard deviation of the Gaussian, in pixels.</dd>
+        <dd>
+          <span class="imquote">The standard deviation of the Gaussian, in pixels.</span>
+          This value cannot be 0.0.
+        </dd>
       </dl>
 
       <h4>Returns</h4>
