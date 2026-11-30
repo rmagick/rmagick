@@ -262,7 +262,9 @@ module Magick
     def gamma_channel: (magick_real gamma, *ChannelType channel) -> Image
     def gamma_correct: (magick_real red_gamma, ?magick_real green_gamma, ?magick_real blue_gamma) -> Image
     def gaussian_blur: (?magick_real radius, ?magick_real sigma) -> Image
-    def gaussian_blur_channel: (?magick_real radius, ?magick_real sigma, *ChannelType channel) -> Image
+    def gaussian_blur_channel: (magick_real radius, magick_real sigma, *ChannelType channel) -> Image
+                             | (magick_real radius, *ChannelType channel) -> Image
+                             | (*ChannelType channel) -> Image
     def get_pixels: (int x_arg, int y_arg, int cols_arg, int rows_arg) -> Array[Pixel]
     def gray?: () -> bool
     alias grey? gray?
@@ -272,8 +274,13 @@ module Magick
     def inspect: () -> String
     def level2: (?magick_real black_point, ?magick_real white_point, ?magick_real gamma) -> Image
     def level_channel: (ChannelType channel, ?magick_real black_point, ?magick_real white_point, ?magick_real gamma) -> Image
-    def level_colors: (?magick_color black_color, ?magick_color white_color, ?bool invert, *ChannelType channel) -> Image
-    def levelize_channel: (magick_real black, ?magick_real white, ?magick_real gamma, *ChannelType channel) -> Image
+    def level_colors: (magick_color black_color, magick_color white_color, bool invert, *ChannelType channel) -> Image
+                    | (magick_color black_color, magick_color white_color, *ChannelType channel) -> Image
+                    | (magick_color black_color, *ChannelType channel) -> Image
+                    | (*ChannelType channel) -> Image
+    def levelize_channel: (magick_real black, magick_real white, magick_real gamma, *ChannelType channel) -> Image
+                        | (magick_real black, magick_real white, *ChannelType channel) -> Image
+                        | (magick_real black, *ChannelType channel) -> Image
     def linear_stretch: (magick_percentage black_point, magick_percentage white_point, *ChannelType channel) -> Image
     def liquid_rescale: (int columns, int rows, ?magick_real delta_x, ?magick_real rigidity) -> Image
     def magnify: () -> Image
