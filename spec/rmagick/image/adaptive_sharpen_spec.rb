@@ -9,6 +9,7 @@ RSpec.describe Magick::Image, "#adaptive_sharpen" do
 
     expect { image.adaptive_sharpen(2) }.not_to raise_error
     expect { image.adaptive_sharpen(3, 2) }.not_to raise_error
+    expect { image.adaptive_sharpen(3, 0) }.to raise_error(ArgumentError)
     expect { image.adaptive_sharpen(3, 2, 2) }.to raise_error(ArgumentError)
   end
 end

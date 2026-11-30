@@ -11,6 +11,7 @@ RSpec.describe Magick::Image, "#adaptive_blur_channel" do
     expect { image.adaptive_blur_channel(3, 2) }.not_to raise_error
     expect { image.adaptive_blur_channel(3, 2, Magick::RedChannel) }.not_to raise_error
     expect { image.adaptive_blur_channel(3, 2, Magick::RedChannel, Magick::BlueChannel) }.not_to raise_error
+    expect { image.adaptive_blur_channel(3, 0) }.to raise_error(ArgumentError)
     expect { image.adaptive_blur_channel(3, 2, 2) }.to raise_error(TypeError)
   end
 end

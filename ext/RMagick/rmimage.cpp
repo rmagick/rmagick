@@ -640,6 +640,11 @@ adaptive_method(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
             break;
     }
 
+    if (sigma == 0.0)
+    {
+        rb_raise(rb_eArgError, "sigma must be != 0.0");
+    }
+
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
 
@@ -695,6 +700,11 @@ adaptive_channel_method(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
             break;
     }
 
+    if (sigma == 0.0)
+    {
+        rb_raise(rb_eArgError, "sigma must be != 0.0");
+    }
+
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
 
@@ -725,6 +735,7 @@ adaptive_channel_method(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
  * @overload adaptive_blur(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian in pixels, not counting the center pixel.
  *   @param sigma [Numeric] The standard deviation of the Laplacian, in pixels.
+ *     This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -740,11 +751,13 @@ Image_adaptive_blur(int argc, VALUE *argv, VALUE self)
  * @overload adaptive_blur_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian in pixels, not counting the center pixel.
  *   @param sigma [Numeric] The standard deviation of the Laplacian, in pixels.
+ *     This value cannot be 0.0.
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload adaptive_blur_channel(radius = 0.0, sigma = 1.0, *channels)
  *   @param radius [Numeric] The radius of the Gaussian in pixels, not counting the center pixel.
  *   @param sigma [Numeric] The standard deviation of the Laplacian, in pixels.
+ *     This value cannot be 0.0.
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -835,6 +848,7 @@ Image_adaptive_resize(int argc, VALUE *argv, VALUE self)
  * @overload adaptive_sharpen(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian in pixels, not counting the center pixel.
  *   @param sigma [Numeric] The standard deviation of the Laplacian, in pixels.
+ *     This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -850,11 +864,13 @@ Image_adaptive_sharpen(int argc, VALUE *argv, VALUE self)
  * @overload adaptive_sharpen_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian in pixels, not counting the center pixel.
  *   @param sigma [Numeric] The standard deviation of the Laplacian, in pixels.
+ *     This value cannot be 0.0.
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload adaptive_sharpen_channel(radius = 0.0, sigma = 1.0, *channels)
  *   @param radius [Numeric] The radius of the Gaussian in pixels, not counting the center pixel.
  *   @param sigma [Numeric] The standard deviation of the Laplacian, in pixels.
+ *     This value cannot be 0.0.
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -14570,14 +14586,14 @@ Image_scene(VALUE self)
  *
  * @overload selective_blur_channel(radius, sigma, threshold, channel = Magick::AllChannels)
  *   @param radius [Numeric] the radius value
- *   @param sigma [Numeric] the sigma value
+ *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
  *   @param threshold [Numeric, String] Either a number between 0.0 and 1.0 or a string in the form
  *     "NN%"
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload selective_blur_channel(radius, sigma, threshold, *channels)
  *   @param radius [Numeric] the radius value
- *   @param sigma [Numeric] the sigma value
+ *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
  *   @param threshold [Numeric, String] Either a number between 0.0 and 1.0 or a string in the form
  *     "NN%"
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
@@ -14608,6 +14624,11 @@ Image_selective_blur_channel(int argc, VALUE *argv, VALUE self)
     // threshold is either a floating-point number or a string in the form "NN%".
     // Either way it's supposed to represent a percentage of the QuantumRange.
     threshold = rm_percentage(argv[2], 1.0) * QuantumRange;
+
+    if (sigma == 0.0)
+    {
+        rb_raise(rb_eArgError, "sigma must be != 0.0");
+    }
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
