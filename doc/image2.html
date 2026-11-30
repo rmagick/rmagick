@@ -1337,7 +1337,7 @@ res = img.fx('i/w')
 
         <dt>sigma</dt>
 
-        <dd>A <code>Float</code> value representing the standard deviation of the Gaussian operator, in pixels. This argument must be &gt; 0.0.</dd>
+        <dd>A <code>Float</code> value representing the standard deviation of the Gaussian operator, in pixels. This value cannot be 0.0.</dd>
       </dl>
 
       <h4>Returns</h4>
@@ -1398,7 +1398,7 @@ res = img.fx('i/w')
 
         <dt>sigma</dt>
 
-        <dd>A <code>Float</code> value representing the standard deviation of the Gaussian operator, in pixels. This argument must be &gt; 0.0.</dd>
+        <dd>A <code>Float</code> value representing the standard deviation of the Gaussian operator, in pixels. This value cannot be 0.0.</dd>
 
         <dt>channel...</dt>
 
@@ -3481,7 +3481,7 @@ img.morphology_channel(Magick::AllChannels, Magick::DilateMorphology, 1, 'Diamon
 
         <dt>sigma</dt>
 
-        <dd>The standard deviation of the Gaussian operator. Must be non-0.</dd>
+        <dd>The standard deviation of the Gaussian operator. This value cannot be 0.0.</dd>
 
         <dt>angle</dt>
 

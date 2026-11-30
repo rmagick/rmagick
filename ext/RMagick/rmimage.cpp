@@ -2357,12 +2357,12 @@ Image_blue_shift(int argc, VALUE *argv, VALUE self)
  *
  * @overload blur_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] the radius value
- *   @param sigma [Numeric] the sigma value
+ *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload blur_channel(radius = 0.0, sigma = 1.0, *channels)
  *   @param radius [Numeric] the radius value
- *   @param sigma [Numeric] the sigma value
+ *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -2421,7 +2421,7 @@ Image_blur_channel(int argc, VALUE *argv, VALUE self)
  *
  * @overload blur_image(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] the radius value
- *   @param sigma [Numeric] the sigma value
+ *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -3014,6 +3014,7 @@ Image_channel_entropy(int argc, VALUE *argv, VALUE self)
  * @overload charcoal(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the pixel neighborhood.
  *   @param sigma [Numeric] The standard deviation of the Gaussian, in pixels.
+ *     This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -7365,6 +7366,7 @@ effect_image(VALUE self, int argc, VALUE *argv, gvl_function_t fp)
  * @overload emboss(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -8861,6 +8863,7 @@ Image_gamma_correct(int argc, VALUE *argv, VALUE self)
  * @overload gaussian_blur(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -8876,11 +8879,13 @@ Image_gaussian_blur(int argc, VALUE *argv, VALUE self)
  * @overload gaussian_blur_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload gaussian_blur_channel(radius = 0.0, sigma = 1.0, *channels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -11205,7 +11210,7 @@ motion_blur(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
  *
  * @overload motion_blur(radius = 0.0, sigma = 1.0, angle = 0.0)
  *   @param radius [Numeric] The radius
- *   @param sigma [Numeric] The standard deviation
+ *   @param sigma [Numeric] The standard deviation. This value cannot be 0.0.
  *   @param angle [Numeric] The angle (in degrees)
  *   @return [Magick::Image] a new image
  */
@@ -15040,6 +15045,7 @@ Image_shadow(int argc, VALUE *argv, VALUE self)
  * @overload sharpen(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -15055,11 +15061,13 @@ Image_sharpen(int argc, VALUE *argv, VALUE self)
  * @overload sharpen_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload sharpen_channel(radius = 0.0, sigma = 1.0, *channels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -15339,7 +15347,7 @@ Image_signature(VALUE self)
  *
  * @overload sketch(radius = 0.0, sigma = 1.0, angle = 0.0)
  *   @param radius [Numeric] The radius
- *   @param sigma [Numeric] The standard deviation
+ *   @param sigma [Numeric] The standard deviation. This value cannot be 0.0.
  *   @param angle [Numeric] The angle (in degrees)
  *   @return [Magick::Image] a new image
  *   @see motion_blur
@@ -17754,6 +17762,7 @@ unsharp_mask_args(int argc, VALUE *argv, double *radius, double *sigma,
  * @overload unsharp_mask(radius = 0.0, sigma = 1.0, amount = 1.0, threshold = 0.05)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The standard deviation of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param amount [Numeric] The percentage of the blurred image to be added to the receiver,
  *     specified as a fraction between 0 and 1.0
  *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction
@@ -17792,6 +17801,7 @@ Image_unsharp_mask(int argc, VALUE *argv, VALUE self)
  * @overload unsharp_mask_channel(radius = 0.0, sigma = 1.0, amount = 1.0, threshold = 0.05, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The standard deviation of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param amount [Numeric] The percentage of the blurred image to be added to the receiver,
  *     specified as a fraction between 0 and 1.0
  *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction
@@ -17801,6 +17811,7 @@ Image_unsharp_mask(int argc, VALUE *argv, VALUE self)
  * @overload unsharp_mask_channel(radius = 0.0, sigma = 1.0, amount = 1.0, threshold = 0.05, *channels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The standard deviation of the Gaussian operator.
+ *     This value cannot be 0.0.
  *   @param amount [Numeric] The percentage of the blurred image to be added to the receiver,
  *     specified as a fraction between 0 and 1.0
  *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction
