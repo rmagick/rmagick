@@ -2392,6 +2392,11 @@ Image_blur_channel(int argc, VALUE *argv, VALUE self)
             raise_ChannelType_error(argv[argc-1]);
     }
 
+    if (sigma == 0.0)
+    {
+        rb_raise(rb_eArgError, "sigma must be != 0.0");
+    }
+
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
 #if defined(IMAGEMAGICK_7)
@@ -15083,6 +15088,11 @@ Image_sharpen_channel(int argc, VALUE *argv, VALUE self)
             break;
         default:
             raise_ChannelType_error(argv[argc-1]);
+    }
+
+    if (sigma == 0.0)
+    {
+        rb_raise(rb_eArgError, "sigma must be != 0.0");
     }
 
     image = rm_check_readable(self);
