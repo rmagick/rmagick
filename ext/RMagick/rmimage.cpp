@@ -17781,13 +17781,14 @@ unsharp_mask_args(int argc, VALUE *argv, double *radius, double *sigma,
  * apply the difference amount.
  *
  * @overload unsharp_mask(radius = 0.0, sigma = 1.0, amount = 1.0, threshold = 0.05)
- *   @param radius [Numeric] The radius of the Gaussian operator.
+ *   @param radius [Numeric] The radius of the Gaussian operator. This value cannot be negative.
  *   @param sigma [Numeric] The standard deviation of the Gaussian operator.
  *     This value cannot be 0.0.
  *   @param amount [Numeric] The percentage of the blurred image to be added to the receiver,
- *     specified as a fraction between 0 and 1.0
- *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction
- *     between 0 and 1.0
+ *     specified as a fraction. This value must be greater than 0.0. A value above 1.0
+ *     sharpens more strongly.
+ *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction,
+ *     usually between 0 and 1.0. This value cannot be negative.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -17820,23 +17821,25 @@ Image_unsharp_mask(int argc, VALUE *argv, VALUE self)
  * Only the specified channels are sharpened.
  *
  * @overload unsharp_mask_channel(radius = 0.0, sigma = 1.0, amount = 1.0, threshold = 0.05, channel = Magick::AllChannels)
- *   @param radius [Numeric] The radius of the Gaussian operator.
+ *   @param radius [Numeric] The radius of the Gaussian operator. This value cannot be negative.
  *   @param sigma [Numeric] The standard deviation of the Gaussian operator.
  *     This value cannot be 0.0.
  *   @param amount [Numeric] The percentage of the blurred image to be added to the receiver,
- *     specified as a fraction between 0 and 1.0
- *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction
- *     between 0 and 1.0
+ *     specified as a fraction. This value must be greater than 0.0. A value above 1.0
+ *     sharpens more strongly.
+ *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction,
+ *     usually between 0 and 1.0. This value cannot be negative.
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload unsharp_mask_channel(radius = 0.0, sigma = 1.0, amount = 1.0, threshold = 0.05, *channels)
- *   @param radius [Numeric] The radius of the Gaussian operator.
+ *   @param radius [Numeric] The radius of the Gaussian operator. This value cannot be negative.
  *   @param sigma [Numeric] The standard deviation of the Gaussian operator.
  *     This value cannot be 0.0.
  *   @param amount [Numeric] The percentage of the blurred image to be added to the receiver,
- *     specified as a fraction between 0 and 1.0
- *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction
- *     between 0 and 1.0
+ *     specified as a fraction. This value must be greater than 0.0. A value above 1.0
+ *     sharpens more strongly.
+ *   @param threshold [Numeric] The threshold needed to apply the amount, specified as a fraction,
+ *     usually between 0 and 1.0. This value cannot be negative.
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -17884,7 +17887,8 @@ Image_unsharp_mask_channel(int argc, VALUE *argv, VALUE self)
  *   @param horz_radius [Numeric] Influences the amount of background color in the horizontal dimension.
  *   @param vert_radius [Numeric] Influences the amount of background color in the vertical dimension.
  *   @param radius [Numeric] Controls the amount of blurring.
- *   @param sigma [Numeric] Controls the amount of blurring.
+ *   @param sigma [Numeric] Controls the amount of blurring. Choose 0 or a very small value to
+ *     produce a hard edge.
  *   @return [Magick::Image] a new image
  */
 VALUE

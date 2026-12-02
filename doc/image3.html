@@ -3979,7 +3979,7 @@ img.distort(Magick::ScaleRotateTranslateDistortion, [0]).columns #=&gt; 100
       <dl>
         <dt>radius</dt>
 
-        <dd>The radius of the Gaussian operator. The default is 0.0.</dd>
+        <dd>The radius of the Gaussian operator. The default is 0.0. This value cannot be negative.</dd>
 
         <dt>sigma</dt>
 
@@ -3988,13 +3988,16 @@ img.distort(Magick::ScaleRotateTranslateDistortion, [0]).columns #=&gt; 100
         <dt>amount</dt>
 
         <dd>
-          The percentage of the blurred image to be added to the receiver, specified as a fraction between 0 and 1.0. A good starting value is 1.0, which is the
-          default.
+          The percentage of the blurred image to be added to the receiver, specified as a fraction. A good starting value is 1.0, which is the default. This
+          value must be greater than 0.0. A value above 1.0 sharpens more strongly.
         </dd>
 
         <dt>threshold</dt>
 
-        <dd>The threshold needed to apply the amount, specified as a fraction between 0 and 1.0. A good starting value is 0.05, which is the default.</dd>
+        <dd>
+          The threshold needed to apply the amount, specified as a fraction, usually between 0 and 1.0. A good starting value is 0.05, which is the default.
+          This value cannot be negative.
+        </dd>
       </dl>
 
       <h4>Returns</h4>
@@ -4049,7 +4052,7 @@ img.distort(Magick::ScaleRotateTranslateDistortion, [0]).columns #=&gt; 100
       <dl>
         <dt>radius</dt>
 
-        <dd>The radius of the Gaussian operator. The default is 0.0.</dd>
+        <dd>The radius of the Gaussian operator. The default is 0.0. This value cannot be negative.</dd>
 
         <dt>sigma</dt>
 
@@ -4058,13 +4061,16 @@ img.distort(Magick::ScaleRotateTranslateDistortion, [0]).columns #=&gt; 100
         <dt>amount</dt>
 
         <dd>
-          The percentage of the blurred image to be added to the receiver, specified as a fraction between 0 and 1.0. A good starting value is 1.0, which is the
-          default.
+          The percentage of the blurred image to be added to the receiver, specified as a fraction. A good starting value is 1.0, which is the default. This
+          value must be greater than 0.0. A value above 1.0 sharpens more strongly.
         </dd>
 
         <dt>threshold</dt>
 
-        <dd>The threshold needed to apply the amount, specified as a fraction between 0 and 1.0. A good starting value is 0.05, which is the default.</dd>
+        <dd>
+          The threshold needed to apply the amount, specified as a fraction, usually between 0 and 1.0. A good starting value is 0.05, which is the default.
+          This value cannot be negative.
+        </dd>
 
         <dt>channel...</dt>
 
@@ -4228,7 +4234,7 @@ end
           Controls the amount of blurring. Larger values of
           <span class="arg">sigma</span> increase the blurring at the expense of increased execution time. In general, <span class="arg">radius</span> should be
           larger than <span class="arg">sigma</span>, although if <span class="arg">radius</span> is 0 then ImageMagick will choose a suitable value.
-          <span class="arg">Sigma</span> must be non-zero. Choose a very small value for <span class="arg">sigma</span> to produce a "hard" edge.
+          Choose 0 or a very small value for <span class="arg">sigma</span> to produce a "hard" edge.
         </dd>
       </dl>
 
