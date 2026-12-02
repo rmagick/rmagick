@@ -113,11 +113,8 @@ module Magick
           y_coords = Array(points[1])
           raise ArgumentError, 'array arguments must contain at least one point' unless !x_coords.empty? && !y_coords.empty?
 
-          n = x_coords.length - y_coords.length
-          short = n > 0 ? y_coords : x_coords
-          olen = short.length
-          n.abs.times { |x| short << short[x % olen] }
-          points = x_coords.zip(y_coords).flatten!
+          length = [x_coords.length, y_coords.length].max
+          points = x_coords.cycle.first(length).zip(y_coords.cycle.first(length)).flatten!
         end
         n = points.length
         raise ArgumentError, "insufficient/odd number of points specified: #{n}" if n < 4 || n.odd?
