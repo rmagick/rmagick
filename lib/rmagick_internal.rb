@@ -1461,7 +1461,9 @@ module Magick
     alias size length
 
     def sort!(*args, &)
+      current = get_current
       @images.sort!(*args, &)
+      set_current current
       self
     end
 
