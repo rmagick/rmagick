@@ -35,7 +35,7 @@ RSpec.describe Magick::ImageList, "#write" do
 
     image_list.instance_variable_set(:@images, nil)
     Dir.mktmpdir do |dir|
-      expect { image_list.write(File.join(dir, 'temp.gif')) }.to raise_error(Magick::ImageMagickError)
+      expect { image_list.write(File.join(dir, 'temp.gif')) }.to raise_error(TypeError, /@images/)
     end
   end
 

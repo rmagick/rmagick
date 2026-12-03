@@ -1071,7 +1071,7 @@ imagelist_images(VALUE imagelist)
     VALUE images = rb_iv_get(imagelist, "@images");
     if (!RB_TYPE_P(images, T_ARRAY))
     {
-        rb_raise(Class_ImageMagickError, "@images is not of type Array");
+        rb_raise(rb_eTypeError, "@images is not of type Array");
     }
 
     return images;

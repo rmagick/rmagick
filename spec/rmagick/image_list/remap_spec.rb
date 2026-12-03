@@ -22,7 +22,7 @@ RSpec.describe Magick::ImageList, "#remap" do
     image_list = described_class.new
 
     image_list.instance_variable_set(:@images, nil)
-    expect { image_list.remap }.to raise_error(Magick::ImageMagickError)
+    expect { image_list.remap }.to raise_error(TypeError, /@images/)
   end
 
   it 'accepts an ImageList argument' do

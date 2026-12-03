@@ -30,7 +30,7 @@ RSpec.describe Magick::ImageList, '#composite_layers' do
     destroyed.first.destroy!
 
     expect { image_list.composite_layers(described_class.new) }.to raise_error(ArgumentError)
-    expect { image_list.composite_layers('x') }.to raise_error(Magick::ImageMagickError)
+    expect { image_list.composite_layers('x') }.to raise_error(TypeError, /@images/)
     expect { image_list.composite_layers(destroyed) }.to raise_error(Magick::DestroyedImageError)
   end
 
