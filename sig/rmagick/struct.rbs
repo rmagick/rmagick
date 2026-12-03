@@ -30,7 +30,7 @@ module Magick
   end
 
   class Color < Struct[untyped]
-    attr_accessor name: String
+    attr_accessor name: String?
     attr_accessor compliance: ComplianceType
     attr_accessor color: Pixel
 
@@ -64,14 +64,14 @@ module Magick
 
   class Font < Struct[untyped]
     attr_accessor name: String
-    attr_accessor description: String
-    attr_accessor family: String
-    attr_accessor style: StyleType
-    attr_accessor stretch: StretchType
+    attr_accessor description: String?
+    attr_accessor family: String?
+    attr_accessor style: StyleType?
+    attr_accessor stretch: StretchType?
     attr_accessor weight: Integer
-    attr_accessor encoding: String
-    attr_accessor foundry: String
-    attr_accessor format: String
+    attr_accessor encoding: String?
+    attr_accessor foundry: String?
+    attr_accessor format: String?
 
     def self.new: (?String? name, ?String? description, ?String? family, ?StyleType? style, ?StretchType? stretch, ?Integer? weight, ?String? encoding, ?String? foundry, ?String? format) -> Font
   end
