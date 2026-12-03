@@ -1991,21 +1991,33 @@ rm_check_image_exception(Image *imglist, ErrorRetention retention)
 #endif
 
 
-#define ERROR_MSG_SIZE 1024
+// The parts of an exception message, formatted as "%s%s%s".
+struct ExceptionMessage
+{
+    const char *reason;
+    const char *separator;
+    const char *description;
+};
+
+
 /**
- * Formats the exception into the message buffer
+ * Get the localized parts of an exception message.
  *
  * No Ruby usage (internal function)
  *
- * @param severity information about the severity of the error
- * @param reason the reason for the error
- * @param description description of the error
- * @param msg the buffer where the exception message should be formatted in
+ * @param severity information about the severity of the exception
+ * @param reason the reason for the exception, or NULL
+ * @param description description of the exception, or NULL
+ * @param fallback the text to use when there is neither a reason nor a description
+ * @return the reason, the separator and the description, empty strings for the
+ *   latter two when there is no description
  */
-static void
-format_exception(const ExceptionType severity, const char *reason, const char *description, char *msg)
+static ExceptionMessage
+localize_exception(const ExceptionType severity, const char *reason, const char *description,
+                   const char *fallback)
 {
-    memset(msg, 0, ERROR_MSG_SIZE);
+    ExceptionMessage message;
+
     // A call that fails without setting an exception leaves no reason, and
     // GetLocaleExceptionMessage asserts that it gets one.
     if (!reason)
@@ -2013,10 +2025,32 @@ format_exception(const ExceptionType severity, const char *reason, const char *d
         reason = description;
         description = NULL;
     }
-    snprintf(msg, ERROR_MSG_SIZE, "%s%s%s",
-        reason ? GetLocaleExceptionMessage(severity, reason) : "ImageMagick failed with no explanation",
-        description ? ": " : "",
-        description ? GetLocaleExceptionMessage(severity, description) : "");
+    message.reason = reason ? GetLocaleExceptionMessage(severity, reason) : fallback;
+    message.separator = description ? ": " : "";
+    message.description = description ? GetLocaleExceptionMessage(severity, description) : "";
+    return message;
+}
+
+
+#define ERROR_MSG_SIZE 1024
+/**
+ * Formats the exception into the message buffer
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param severity information about the severity of the error
+ * @param reason the reason for the error, or NULL
+ * @param description description of the error, or NULL
+ * @param msg the buffer where the exception message should be formatted in
+ */
+static void
+format_exception(const ExceptionType severity, const char *reason, const char *description, char *msg)
+{
+    ExceptionMessage message = localize_exception(severity, reason, description,
+                                                  "ImageMagick failed with no explanation");
+
+    memset(msg, 0, ERROR_MSG_SIZE);
+    snprintf(msg, ERROR_MSG_SIZE, "%s%s%s", message.reason, message.separator, message.description);
 }
 
 
@@ -2048,17 +2082,17 @@ rm_check_exception(ExceptionInfo *exception, Image *imglist, ErrorRetention rete
  *
  * No Ruby usage (internal function)
  *
- * @param severity information about the severity of the warning (ignored)
- * @param reason the reason for the warning
- * @param description description of the warning
+ * @param severity information about the severity of the warning
+ * @param reason the reason for the warning, or NULL
+ * @param description description of the warning, or NULL
  */
 void
 rm_warning_handler(const ExceptionType severity, const char *reason, const char *description)
 {
-    rb_warning("RMagick: %s%s%s",
-        GetLocaleExceptionMessage(severity, reason),
-        description ? ": " : "",
-        description ? GetLocaleExceptionMessage(severity, description) : "");
+    ExceptionMessage message = localize_exception(severity, reason, description,
+                                                  "ImageMagick gave a warning with no explanation");
+
+    rb_warning("RMagick: %s%s%s", message.reason, message.separator, message.description);
 }
 
 
@@ -2068,8 +2102,8 @@ rm_warning_handler(const ExceptionType severity, const char *reason, const char 
  * No Ruby usage (internal function)
  *
  * @param severity information about the severity of the error
- * @param reason the reason for the error
- * @param description description of the error
+ * @param reason the reason for the error, or NULL
+ * @param description description of the error, or NULL
  */
 void
 rm_error_handler(const ExceptionType severity, const char *reason, const char *description)
@@ -2088,17 +2122,17 @@ rm_error_handler(const ExceptionType severity, const char *reason, const char *d
  * No Ruby usage (internal function)
  *
  * @param severity information about the severity of the error
- * @param reason the reason for the error
- * @param description description of the error
+ * @param reason the reason for the error, or NULL
+ * @param description description of the error, or NULL
  * @throw FatalImageMagickError
  */
 void
 rm_fatal_error_handler(const ExceptionType severity, const char *reason, const char *description)
 {
-    rb_raise(Class_FatalImageMagickError, "%s%s%s",
-        GetLocaleExceptionMessage(severity, reason),
-        description ? ": " : "",
-        description ? GetLocaleExceptionMessage(severity, description) : "");
+    ExceptionMessage message = localize_exception(severity, reason, description,
+                                                  "ImageMagick failed with no explanation");
+
+    rb_raise(Class_FatalImageMagickError, "%s%s%s", message.reason, message.separator, message.description);
 }
 
 
