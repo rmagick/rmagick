@@ -13,6 +13,6 @@ RSpec.describe Magick::ImageList, "#mosaic" do
     image_list = described_class.new
 
     image_list.instance_variable_set(:@images, nil)
-    expect { image_list.mosaic }.to raise_error(Magick::ImageMagickError)
+    expect { image_list.mosaic }.to raise_error(TypeError, /@images/)
   end
 end

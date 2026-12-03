@@ -103,7 +103,7 @@ RSpec.describe Magick::ImageList, "#montage" do
     image_list = described_class.new
 
     image_list.instance_variable_set(:@images, nil)
-    expect { image_list.montage }.to raise_error(Magick::ImageMagickError)
+    expect { image_list.montage }.to raise_error(TypeError, /@images/)
   end
 
   it 'montages the image' do

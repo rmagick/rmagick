@@ -16,7 +16,7 @@ RSpec.describe Magick::ImageList, "#to_blob" do
     image_list = described_class.new
 
     image_list.instance_variable_set(:@images, nil)
-    expect { image_list.to_blob }.to raise_error(Magick::ImageMagickError)
+    expect { image_list.to_blob }.to raise_error(TypeError, /@images/)
   end
 
   it 'splits the images when the thread is interrupted' do
