@@ -1,5 +1,8 @@
 module Magick
   class RVG
+    # Coordinates that Kernel#Array converts to an array, as polygon and polyline take them.
+    type coordinates = array[magick_real] | _ToA[magick_real] | magick_real
+
     # Parent class of Circle, Ellipse, Text, etc.
     # @private
     class Shape
@@ -64,7 +67,7 @@ module Magick
     end
 
     class PolyShape < Shape
-      def polypoints: (Array[magick_real] points) -> Array[Float?]
+      def polypoints: (Array[magick_real] | [coordinates] | [coordinates, coordinates] points) -> Array[Float?]
     end
 
     class Polygon < PolyShape
@@ -78,6 +81,8 @@ module Magick
       # the polygon.
       # Use the RVG::ShapeConstructors#polygon method to create Polygon objects in a container.
       def initialize: (*magick_real points) -> void
+                    | (coordinates points) -> void
+                    | (coordinates x_coords, coordinates y_coords) -> void
     end
 
     class Polyline < PolyShape
@@ -89,6 +94,8 @@ module Magick
       # points must be specified.
       # Use the RVG::ShapeConstructors#polyline method to create Polyline objects in a container.
       def initialize: (*magick_real points) -> void
+                    | (coordinates points) -> void
+                    | (coordinates x_coords, coordinates y_coords) -> void
     end
 
     class Image
@@ -159,11 +166,15 @@ module Magick
       # same as the first, adds an additional point to close
       # the polygon.
       def polygon: (*magick_real points) -> Polygon
+                 | (coordinates points) -> Polygon
+                 | (coordinates x_coords, coordinates y_coords) -> Polygon
 
       # Draws a polyline. The arguments are [<tt>x</tt>, <tt>y</tt>] pairs that
       # define the points that make up the polyline. At least two
       # points must be specified.
       def polyline: (*magick_real points) -> Polyline
+                  | (coordinates points) -> Polyline
+                  | (coordinates x_coords, coordinates y_coords) -> Polyline
     end
 
     # Methods that reference ("use") other drawable objects within a container
