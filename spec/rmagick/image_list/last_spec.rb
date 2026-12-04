@@ -20,4 +20,16 @@ RSpec.describe Magick::ImageList, '#last' do
     expect(image_list2[0]).to eq(image)
     expect(image_list2[1]).to eq(image2)
   end
+
+  it 'leaves the scene of the receiver unchanged' do
+    image_list = described_class.new
+    4.times { image_list << Magick::Image.new(1, 1) }
+    image_list.scene = 3
+
+    image_list.last(2)
+    expect(image_list.scene).to eq(3)
+
+    image_list.last(0)
+    expect(image_list.scene).to eq(3)
+  end
 end

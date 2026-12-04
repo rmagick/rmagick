@@ -1654,7 +1654,6 @@ module Magick
         a = @images.last(*args)
         ilist = self.class.new
         a.each { |img| ilist << img }
-        @scene = a.length - 1
         a = ilist
       end
       a
