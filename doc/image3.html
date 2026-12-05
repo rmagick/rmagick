@@ -2025,7 +2025,7 @@ res = img.resample(72)
 
       <p class="imquote">Selectively blur pixels within a contrast threshold.</p>
 
-      <p>When <span class="arg">radius</span> is 0.0, the kernel size grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. Pass a nonzero <span class="arg">radius</span> to limit the kernel size.</p>
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. A positive <span class="arg">radius</span> sets the kernel size instead.</p>
 
       <h4>Arguments</h4>
 
@@ -2356,6 +2356,8 @@ res = img.resample(72)
         <code>sharpen</code> selects a suitable radius for you.
       </p>
 
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 30 can take a few seconds on a 640x480 image. A positive <span class="arg">radius</span> sets the kernel size instead.</p>
+
       <h4>Arguments</h4>
 
       <p>The radius and standard deviation of the Gaussian operator. The <span class="arg">sigma</span> cannot be 0.0.</p>
@@ -2393,6 +2395,8 @@ res = img.resample(72)
         >) . For reasonable results, <span class="arg">radius</span> should be larger than <span class="arg">sigma</span>. Use a radius of 0 and
         <code>sharpen_channel</code> selects a suitable radius for you.
       </p>
+
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 30 can take a few seconds on a 640x480 image. A positive <span class="arg">radius</span> sets the kernel size instead.</p>
 
       <h4>Arguments</h4>
 
@@ -2666,7 +2670,7 @@ img.properties['signature'] == sig                         #=&gt; true
 
       <p>Simulates a pencil sketch. For best results start with a grayscale image.</p>
 
-      <p>When <span class="arg">radius</span> is 0.0, the kernel size grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 100 can take many seconds on a 640x480 image. Pass a nonzero <span class="arg">radius</span> to limit the kernel size.</p>
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 100 can take many seconds on a 640x480 image. A positive <span class="arg">radius</span> sets the kernel size instead.</p>
 
       <h4>Arguments</h4>
 
