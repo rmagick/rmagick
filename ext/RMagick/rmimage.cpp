@@ -605,7 +605,8 @@ get_named_alpha_value(VALUE kwargs)
 
 
 /**
- * Raise ArgumentError unless sigma is a finite number other than 0.0.
+ * Raise ArgumentError unless sigma is a finite number other than 0.0 and
+ * between -1e153 and 1e153.
  *
  * No Ruby usage (internal function)
  *
@@ -621,6 +622,12 @@ check_sigma(double sigma)
     if (!std::isfinite(sigma))
     {
         rb_raise(rb_eArgError, "sigma must be finite");
+    }
+    // ImageMagick 6 and 7.1.2-36 or older hang computing the kernel width
+    // once 1 / (2 * sigma^2) falls below DBL_MIN, from about 4.7e153.
+    if (fabs(sigma) > 1e153)
+    {
+        rb_raise(rb_eArgError, "sigma must be between -1e153 and 1e153");
     }
 }
 

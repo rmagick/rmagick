@@ -18,6 +18,7 @@ RSpec.describe Magick::Image, '#selective_blur_channel' do
     expect { image.selective_blur_channel(0, 0, '10%') }.to raise_error(ArgumentError)
     expect { image.selective_blur_channel(1, Float::NAN, '10%') }.to raise_error(ArgumentError, 'sigma must be finite')
     expect { image.selective_blur_channel(1, Float::INFINITY, '10%') }.to raise_error(ArgumentError, 'sigma must be finite')
+    expect { image.selective_blur_channel(1, 1e154, '10%') }.to raise_error(ArgumentError, 'sigma must be between -1e153 and 1e153')
     expect { image.selective_blur_channel(0, 1, 0.1, '10%') }.to raise_error(TypeError)
   end
 end
