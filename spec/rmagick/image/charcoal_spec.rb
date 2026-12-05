@@ -28,4 +28,11 @@ RSpec.describe Magick::Image, "#charcoal" do
     expect { image.charcoal(1.0, 2.0, 3.0) }
       .to raise_error(ArgumentError, "wrong number of arguments (3 for 0 to 2)")
   end
+
+  it "raises an error with a sigma that is not finite" do
+    image = build_image
+
+    expect { image.charcoal(1.0, Float::NAN) }.to raise_error(ArgumentError, "sigma must be finite")
+    expect { image.charcoal(1.0, Float::INFINITY) }.to raise_error(ArgumentError, "sigma must be finite")
+  end
 end
