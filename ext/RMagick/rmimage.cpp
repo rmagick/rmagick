@@ -605,15 +605,19 @@ get_named_alpha_value(VALUE kwargs)
 
 
 /**
- * Raise ArgumentError if sigma is outside -1e153 to 1e153.
+ * Raise ArgumentError unless sigma is a finite number between -1e153 and 1e153.
  *
  * No Ruby usage (internal function)
  *
  * @param sigma the sigma value
  */
 static void
-check_sigma_magnitude(double sigma)
+check_sigma_range(double sigma)
 {
+    if (!std::isfinite(sigma))
+    {
+        rb_raise(rb_eArgError, "sigma must be finite");
+    }
     // ImageMagick 6 and 7.1.2-36 or older never finish a 2D kernel width once
     // 2 * pi * sigma^2 overflows (about 5.4e153), and the 1D one crawls from
     // about 4.7e153, where 1 / (2 * sigma^2) falls below DBL_MIN.
@@ -639,11 +643,7 @@ check_sigma(double sigma)
     {
         rb_raise(rb_eArgError, "sigma must be != 0.0");
     }
-    if (!std::isfinite(sigma))
-    {
-        rb_raise(rb_eArgError, "sigma must be finite");
-    }
-    check_sigma_magnitude(sigma);
+    check_sigma_range(sigma);
 }
 
 
@@ -17968,7 +17968,7 @@ Image_vignette(int argc, VALUE *argv, VALUE self)
             break;
     }
 
-    check_sigma_magnitude(sigma);
+    check_sigma_range(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
