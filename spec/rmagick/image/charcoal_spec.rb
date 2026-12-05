@@ -36,9 +36,12 @@ RSpec.describe Magick::Image, "#charcoal" do
     expect { image.charcoal(1.0, Float::INFINITY) }.to raise_error(ArgumentError, "sigma must be finite")
   end
 
-  it "raises an error with a sigma larger than 1e153" do
+  it "accepts a sigma between -1e153 and 1e153 only" do
     image = build_image
 
+    expect { image.charcoal(1.0, 1e153) }.not_to raise_error
+    expect { image.charcoal(1.0, -1e153) }.not_to raise_error
     expect { image.charcoal(1.0, 1e154) }.to raise_error(ArgumentError, "sigma must be between -1e153 and 1e153")
+    expect { image.charcoal(1.0, -1e154) }.to raise_error(ArgumentError, "sigma must be between -1e153 and 1e153")
   end
 end
