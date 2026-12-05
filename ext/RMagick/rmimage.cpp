@@ -7396,6 +7396,10 @@ effect_image(VALUE self, int argc, VALUE *argv, gvl_function_t fp)
 /**
  * Adds a 3-dimensional effect.
  *
+ * When radius is 0.0, the kernel size grows with sigma, so a large sigma makes this method slow
+ * and memory hungry. For example, a sigma of 30 can take many seconds on a 640x480 image.
+ * Pass a nonzero radius to limit the kernel size.
+ *
  * @overload emboss(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
@@ -14600,6 +14604,10 @@ Image_scene(VALUE self)
 /**
  * Selectively blur pixels within a contrast threshold.
  *
+ * When radius is 0.0, the kernel size grows with sigma, so a large sigma makes this method slow
+ * and memory hungry. For example, a sigma of 30 can take many seconds on a 640x480 image.
+ * Pass a nonzero radius to limit the kernel size.
+ *
  * @overload selective_blur_channel(radius, sigma, threshold, channel = Magick::AllChannels)
  *   @param radius [Numeric] the radius value
  *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
@@ -15370,6 +15378,10 @@ Image_signature(VALUE self)
 
 /**
  * Simulates a pencil sketch. For best results start with a grayscale image.
+ *
+ * When radius is 0.0, the kernel size grows with sigma, so a large sigma makes this method slow.
+ * For example, a sigma of 100 can take many seconds on a 640x480 image. Pass a nonzero radius
+ * to limit the kernel size.
  *
  * @overload sketch(radius = 0.0, sigma = 1.0, angle = 0.0)
  *   @param radius [Numeric] The radius

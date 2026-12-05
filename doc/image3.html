@@ -2025,6 +2025,8 @@ res = img.resample(72)
 
       <p class="imquote">Selectively blur pixels within a contrast threshold.</p>
 
+      <p>When <span class="arg">radius</span> is 0.0, the kernel size grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. Pass a nonzero <span class="arg">radius</span> to limit the kernel size.</p>
+
       <h4>Arguments</h4>
 
       <dl>
@@ -2663,6 +2665,8 @@ img.properties['signature'] == sig                         #=&gt; true
       <h4>Description</h4>
 
       <p>Simulates a pencil sketch. For best results start with a grayscale image.</p>
+
+      <p>When <span class="arg">radius</span> is 0.0, the kernel size grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 100 can take many seconds on a 640x480 image. Pass a nonzero <span class="arg">radius</span> to limit the kernel size.</p>
 
       <h4>Arguments</h4>
 
