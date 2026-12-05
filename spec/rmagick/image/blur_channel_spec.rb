@@ -13,6 +13,8 @@ RSpec.describe Magick::Image, "#blur_channel" do
     expect { image.blur_channel(1, 2, Magick::GrayChannel) }.not_to raise_error
     expect { image.blur_channel(1, 2, Magick::AllChannels) }.not_to raise_error
     expect { image.blur_channel(1, 0) }.to raise_error(ArgumentError)
+    expect { image.blur_channel(1, Float::NAN) }.to raise_error(ArgumentError, 'sigma must be finite')
+    expect { image.blur_channel(1, Float::INFINITY) }.to raise_error(ArgumentError, 'sigma must be finite')
     expect { image.blur_channel(1, 2, 2) }.to raise_error(TypeError)
     result = image.blur_channel
     expect(result).to be_instance_of(described_class)

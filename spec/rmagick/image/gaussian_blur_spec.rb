@@ -12,6 +12,8 @@ RSpec.describe Magick::Image, '#gaussian_blur' do
     expect { image.gaussian_blur(0.0, 3.0) }.not_to raise_error
     # sigma must be != 0.0
     expect { image.gaussian_blur(1.0, 0.0) }.to raise_error(ArgumentError)
+    expect { image.gaussian_blur(1.0, Float::NAN) }.to raise_error(ArgumentError, 'sigma must be finite')
+    expect { image.gaussian_blur(1.0, Float::INFINITY) }.to raise_error(ArgumentError, 'sigma must be finite')
     expect { image.gaussian_blur(1.0, 3.0, 2) }.to raise_error(ArgumentError)
   end
 end

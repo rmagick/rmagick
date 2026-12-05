@@ -10,6 +10,8 @@ RSpec.describe Magick::Image, "#adaptive_blur" do
     expect { image.adaptive_blur(2) }.not_to raise_error
     expect { image.adaptive_blur(3, 2) }.not_to raise_error
     expect { image.adaptive_blur(3, 0) }.to raise_error(ArgumentError)
+    expect { image.adaptive_blur(3, Float::NAN) }.to raise_error(ArgumentError, 'sigma must be finite')
+    expect { image.adaptive_blur(3, Float::INFINITY) }.to raise_error(ArgumentError, 'sigma must be finite')
     expect { image.adaptive_blur(3, 2, 2) }.to raise_error(ArgumentError)
   end
 end

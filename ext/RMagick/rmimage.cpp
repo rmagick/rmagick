@@ -11,6 +11,7 @@
 
 #include "rmagick.h"
 #include <signal.h>
+#include <cmath>
 
 #define BEGIN_CHANNEL_MASK(image, channels) \
   { \
@@ -603,6 +604,27 @@ get_named_alpha_value(VALUE kwargs)
 }
 
 
+/**
+ * Raise ArgumentError unless sigma is a finite number other than 0.0.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param sigma the sigma value
+ */
+static void
+check_sigma(double sigma)
+{
+    if (sigma == 0.0)
+    {
+        rb_raise(rb_eArgError, "sigma must be != 0.0");
+    }
+    if (!std::isfinite(sigma))
+    {
+        rb_raise(rb_eArgError, "sigma must be finite");
+    }
+}
+
+
 // aliases for common use of structure types; AdaptiveBlurImage, AdaptiveSharpenImage
 typedef GVL_STRUCT_TYPE(AdaptiveBlurImage) GVL_STRUCT_TYPE(adaptive_method);
 
@@ -640,10 +662,7 @@ adaptive_method(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
             break;
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -700,10 +719,7 @@ adaptive_channel_method(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
             break;
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -2408,10 +2424,7 @@ Image_blur_channel(int argc, VALUE *argv, VALUE self)
             raise_ChannelType_error(argv[argc-1]);
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -7360,10 +7373,7 @@ effect_image(VALUE self, int argc, VALUE *argv, gvl_function_t fp)
             break;
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -8932,10 +8942,7 @@ Image_gaussian_blur_channel(int argc, VALUE *argv, VALUE self)
             raise_ChannelType_error(argv[argc-1]);
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -11201,10 +11208,7 @@ motion_blur(int argc, VALUE *argv, VALUE self, gvl_function_t fp)
             break;
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
 
@@ -14630,10 +14634,7 @@ Image_selective_blur_channel(int argc, VALUE *argv, VALUE self)
     // Either way it's supposed to represent a percentage of the QuantumRange.
     threshold = rm_percentage(argv[2], 1.0) * QuantumRange;
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -15119,10 +15120,7 @@ Image_sharpen_channel(int argc, VALUE *argv, VALUE self)
             raise_ChannelType_error(argv[argc-1]);
     }
 
-    if (sigma == 0.0)
-    {
-        rb_raise(rb_eArgError, "sigma must be != 0.0");
-    }
+    check_sigma(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -17754,10 +17752,7 @@ unsharp_mask_args(int argc, VALUE *argv, double *radius, double *sigma,
             }
         case 2:
             *sigma = NUM2DBL(argv[1]);
-            if (*sigma == 0.0)
-            {
-                rb_raise(rb_eArgError, "sigma must be != 0.0");
-            }
+            check_sigma(*sigma);
         case 1:
             *radius = NUM2DBL(argv[0]);
             if (*radius < 0.0)
