@@ -358,7 +358,7 @@
       <h4>Description</h4>
       <p>Adds a 3-dimensional effect.</p>
 
-      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead.</p>
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. A <span class="arg">radius</span> much smaller than <span class="arg">sigma</span> is faster, but it cuts off the kernel and changes the result.</p>
 
       <h4>Arguments</h4>
 
@@ -1327,7 +1327,7 @@ res = img.fx('i/w')
 
       <p class="imquote">Blurs an image. We convolve the image with a Gaussian operator of the given radius and standard deviation (sigma).</p>
 
-      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 30 can take a few seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. <a href="image1.html#blur_image">blur_image</a> is much faster for a large <span class="arg">sigma</span>.</p>
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 30 can take a few seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. A <span class="arg">radius</span> much smaller than <span class="arg">sigma</span> is faster, but it cuts off the kernel and changes the result. <a href="image1.html#blur_image">blur_image</a> is much faster for a large <span class="arg">sigma</span>.</p>
 
       <h4>Arguments</h4>
 
@@ -1390,7 +1390,7 @@ res = img.fx('i/w')
 
       <p>Blurs the selected channel or channels using a Gaussian operator of the specified radius and standard deviation.</p>
 
-      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 30 can take a few seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. <a href="image1.html#blur_channel">blur_channel</a> is much faster for a large <span class="arg">sigma</span>.</p>
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow. For example, a <span class="arg">sigma</span> of 30 can take a few seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. A <span class="arg">radius</span> much smaller than <span class="arg">sigma</span> is faster, but it cuts off the kernel and changes the result. <a href="image1.html#blur_channel">blur_channel</a> is much faster for a large <span class="arg">sigma</span>.</p>
 
       <h4>Arguments</h4>
 
