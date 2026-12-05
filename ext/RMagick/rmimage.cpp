@@ -605,7 +605,32 @@ get_named_alpha_value(VALUE kwargs)
 
 
 /**
- * Raise ArgumentError unless sigma is a finite number other than 0.0.
+ * Raise ArgumentError unless sigma is a finite number between -1e153 and 1e153.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param sigma the sigma value
+ */
+static void
+check_sigma_range(double sigma)
+{
+    if (!std::isfinite(sigma))
+    {
+        rb_raise(rb_eArgError, "sigma must be finite");
+    }
+    // ImageMagick 6 and 7.1.2-36 or older never finish a 2D kernel width once
+    // 2 * pi * sigma^2 overflows (about 5.4e153), and the 1D one crawls from
+    // about 4.7e153, where 1 / (2 * sigma^2) falls below DBL_MIN.
+    if (fabs(sigma) > 1e153)
+    {
+        rb_raise(rb_eArgError, "sigma must be between -1e153 and 1e153");
+    }
+}
+
+
+/**
+ * Raise ArgumentError unless sigma is a finite number other than 0.0 and
+ * between -1e153 and 1e153.
  *
  * No Ruby usage (internal function)
  *
@@ -618,10 +643,7 @@ check_sigma(double sigma)
     {
         rb_raise(rb_eArgError, "sigma must be != 0.0");
     }
-    if (!std::isfinite(sigma))
-    {
-        rb_raise(rb_eArgError, "sigma must be finite");
-    }
+    check_sigma_range(sigma);
 }
 
 
@@ -7389,6 +7411,12 @@ effect_image(VALUE self, int argc, VALUE *argv, gvl_function_t fp)
 /**
  * Adds a 3-dimensional effect.
  *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow and memory hungry. For example, a sigma of 30 can take many
+ * seconds on a 640x480 image. A very large sigma can make it try to allocate tens of gigabytes.
+ * A radius of 1.0 or more sets the kernel size instead. A radius much smaller than sigma is
+ * faster, but it cuts off the kernel and changes the result.
+ *
  * @overload emboss(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
@@ -8886,6 +8914,12 @@ Image_gamma_correct(int argc, VALUE *argv, VALUE self)
 /**
  * Blur the image.
  *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow. For example, a sigma of 30 can take a few seconds on a
+ * 640x480 image, while blur_image takes well under a second. A radius of 1.0 or more sets the
+ * kernel size instead. A radius much smaller than sigma is faster, but it cuts off the kernel
+ * and changes the result.
+ *
  * @overload gaussian_blur(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
@@ -8901,6 +8935,12 @@ Image_gaussian_blur(int argc, VALUE *argv, VALUE self)
 
 /**
  * Blur the image on a channel.
+ *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow. For example, a sigma of 30 can take a few seconds on a
+ * 640x480 image, while blur_channel takes well under a second. A radius of 1.0 or more sets the
+ * kernel size instead. A radius much smaller than sigma is faster, but it cuts off the kernel
+ * and changes the result.
  *
  * @overload gaussian_blur_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
@@ -14593,6 +14633,12 @@ Image_scene(VALUE self)
 /**
  * Selectively blur pixels within a contrast threshold.
  *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow and memory hungry. For example, a sigma of 30 can take many
+ * seconds on a 640x480 image. A very large sigma can make it try to allocate tens of gigabytes.
+ * A radius of 1.0 or more sets the kernel size instead. A radius much smaller than sigma is
+ * faster, but it cuts off the kernel and changes the result.
+ *
  * @overload selective_blur_channel(radius, sigma, threshold, channel = Magick::AllChannels)
  *   @param radius [Numeric] the radius value
  *   @param sigma [Numeric] the sigma value. This value cannot be 0.0.
@@ -15064,6 +15110,11 @@ Image_shadow(int argc, VALUE *argv, VALUE self)
 /**
  * Sharpen an image.
  *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow. For example, a sigma of 30 can take a few seconds on a
+ * 640x480 image. A radius of 1.0 or more sets the kernel size instead. A radius much smaller
+ * than sigma is faster, but it cuts off the kernel and changes the result.
+ *
  * @overload sharpen(radius = 0.0, sigma = 1.0)
  *   @param radius [Numeric] The radius of the Gaussian operator.
  *   @param sigma [Numeric] The sigma (standard deviation) of the Gaussian operator.
@@ -15079,6 +15130,11 @@ Image_sharpen(int argc, VALUE *argv, VALUE self)
 
 /**
  * Sharpen image on a channel.
+ *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow. For example, a sigma of 30 can take a few seconds on a
+ * 640x480 image. A radius of 1.0 or more sets the kernel size instead. A radius much smaller
+ * than sigma is faster, but it cuts off the kernel and changes the result.
  *
  * @overload sharpen_channel(radius = 0.0, sigma = 1.0, channel = Magick::AllChannels)
  *   @param radius [Numeric] The radius of the Gaussian operator.
@@ -15363,6 +15419,11 @@ Image_signature(VALUE self)
 
 /**
  * Simulates a pencil sketch. For best results start with a grayscale image.
+ *
+ * When radius is 0.0 or negative, ImageMagick picks a kernel size that grows with sigma, so a
+ * large sigma makes this method slow. For example, a sigma of 100 can take many seconds on a
+ * 640x480 image. A radius of 1.0 or more sets the kernel size instead. A radius much smaller
+ * than sigma is faster, but it cuts off the kernel and changes the result.
  *
  * @overload sketch(radius = 0.0, sigma = 1.0, angle = 0.0)
  *   @param radius [Numeric] The radius
@@ -17915,6 +17976,8 @@ Image_vignette(int argc, VALUE *argv, VALUE self)
             rb_raise(rb_eArgError, "wrong number of arguments (%d for 0 to 4)", argc);
             break;
     }
+
+    check_sigma_range(sigma);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();

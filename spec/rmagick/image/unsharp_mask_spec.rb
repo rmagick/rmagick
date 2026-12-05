@@ -16,6 +16,7 @@ RSpec.describe Magick::Image, '#unsharp_mask' do
     expect { image.unsharp_mask(2.0, 0.0, 0.50, 0.10) }.to raise_error(ArgumentError)
     expect { image.unsharp_mask(2.0, Float::NAN, 0.50, 0.10) }.to raise_error(ArgumentError, 'sigma must be finite')
     expect { image.unsharp_mask(2.0, Float::INFINITY, 0.50, 0.10) }.to raise_error(ArgumentError, 'sigma must be finite')
+    expect { image.unsharp_mask(2.0, 1e154, 0.50, 0.10) }.to raise_error(ArgumentError, 'sigma must be between -1e153 and 1e153')
     expect { image.unsharp_mask(2.0, 1.0, 0.0, 0.10) }.to raise_error(ArgumentError)
     expect { image.unsharp_mask(2.0, 1.0, 0.01, -0.10) }.to raise_error(ArgumentError)
     expect { image.unsharp_mask('x') }.to raise_error(TypeError)

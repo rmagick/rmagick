@@ -9,6 +9,7 @@ RSpec.describe Magick::Image, "#blur_image" do
     expect { image.blur_image(1, 2) }.not_to raise_error
     expect { image.blur_image(1, Float::NAN) }.to raise_error(ArgumentError, 'sigma must be finite')
     expect { image.blur_image(1, Float::INFINITY) }.to raise_error(ArgumentError, 'sigma must be finite')
+    expect { image.blur_image(1, 1e154) }.to raise_error(ArgumentError, 'sigma must be between -1e153 and 1e153')
     expect { image.blur_image(1, 2, 3) }.to raise_error(ArgumentError)
     result = image.blur_image
     expect(result).to be_instance_of(described_class)
