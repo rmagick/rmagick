@@ -2025,7 +2025,7 @@ res = img.resample(72)
 
       <p class="imquote">Selectively blur pixels within a contrast threshold.</p>
 
-      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. A <span class="arg">radius</span> much smaller than <span class="arg">sigma</span> is faster, but it cuts off the kernel and changes the result.</p>
+      <p>When <span class="arg">radius</span> is 0.0 or negative, ImageMagick picks a kernel size that grows with <span class="arg">sigma</span>, so a large <span class="arg">sigma</span> makes this method slow and memory hungry. For example, a <span class="arg">sigma</span> of 30 can take many seconds on a 640x480 image. A very large <span class="arg">sigma</span> can make it try to allocate tens of gigabytes. A <span class="arg">radius</span> of 1.0 or more sets the kernel size instead. A <span class="arg">radius</span> much smaller than <span class="arg">sigma</span> is faster, but it cuts off the kernel and changes the result.</p>
 
       <h4>Arguments</h4>
 
