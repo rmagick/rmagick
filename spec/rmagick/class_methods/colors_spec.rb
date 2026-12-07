@@ -29,8 +29,14 @@ RSpec.describe Magick, '.colors' do
       script = "color = Magick.colors.find { |c| c.name.nil? }; Magick.colors { |_| nil }; print color.color.to_color(Magick::AllCompliance, false, 8, true)"
       output, errors, status = Open3.capture3({ "MAGICK_CONFIGURE_PATH" => dir }, *rmagick_command(script))
 
-      expect(status).to be_success, errors
-      expect(output).to eq("#010203")
+      # ImageMagick 7.1.2-37 and later reject a color without a name.
+      if imagemagick_version_at_least?("7.1.2-37")
+        expect(status).not_to be_success
+        expect(errors).to include("MissingColorName")
+      else
+        expect(status).to be_success, errors
+        expect(output).to eq("#010203")
+      end
     end
   end
 

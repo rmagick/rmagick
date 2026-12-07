@@ -46,8 +46,9 @@ RSpec.describe Magick::Pixel, '#<=>' do
   end
 
   it 'returns nil for a NaN value as Float#<=> does' do
-    image = Magick::Image.new(1, 1) { |options| options.background_color = 'black' }
-    pixel = image.fx('sqrt(-1)', Magick::RedChannel).pixel_color(0, 0)
+    image = Magick::Image.new(1, 1)
+    image.import_pixels(0, 0, 1, 1, 'R', [Float::NAN])
+    pixel = image.pixel_color(0, 0)
     other = described_class.new(Magick::QuantumRange, 0, 0)
 
     if Magick::Magick_features.include?('HDRI')

@@ -6,6 +6,9 @@ RSpec.describe Magick::Image, '#morphology' do
     kernel = Magick::KernelInfo.new('Octagon')
 
     Magick::MorphologyMethod.values do |method|
+      # ImageMagick 7.1.2-37 and later return no image for UndefinedMorphology.
+      next if method == Magick::UndefinedMorphology
+
       result = image.morphology(method, 2, kernel)
       expect(result).to be_instance_of(described_class)
       expect(result).not_to be(image)
