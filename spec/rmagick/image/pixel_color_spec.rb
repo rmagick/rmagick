@@ -93,7 +93,7 @@ RSpec.describe Magick::Image, '#pixel_color' do
     image = image.colorize(1.0, 1.0, 1.0, 'blue')
     long_is_32bit = [0].pack('l!').bytesize < 8
 
-    [[0, 2**62], [0, -(2**62)], [2**62, 2**62]].each do |x, y|
+    [[0, 2**62], [0, -(2**62) - 1], [2**62, 2**62]].each do |x, y|
       if long_is_32bit
         expect { image.pixel_color(x, y) }.to raise_error(RangeError)
       else
