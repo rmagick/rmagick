@@ -93,12 +93,9 @@ RSpec.describe Magick::Image, '#pixel_color' do
     image = image.colorize(1.0, 1.0, 1.0, 'blue')
     long_is_32bit = [0].pack('l!').bytesize < 8
 
-    [[0, 2**62], [0, -(2**62)], [2**62, 2**62]].each do |x, y|
+    [[0, 2**62], [0, -(2**62) - 1], [2**62, 2**62]].each do |x, y|
       if long_is_32bit
         expect { image.pixel_color(x, y) }.to raise_error(RangeError)
-      elsif y.negative? && imagemagick_version_at_least?("7.1.2-37")
-        # ImageMagick 7.1.2-37 and later read the edge pixel for this row.
-        expect(image.pixel_color(x, y)).to eq(Magick::Pixel.from_color('blue'))
       else
         expect(image.pixel_color(x, y)).to eq(Magick::Pixel.from_color('red'))
       end

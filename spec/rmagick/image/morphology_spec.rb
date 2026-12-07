@@ -7,7 +7,10 @@ RSpec.describe Magick::Image, '#morphology' do
 
     Magick::MorphologyMethod.values do |method|
       # ImageMagick 7.1.2-37 and later return no image for UndefinedMorphology.
-      next if method == Magick::UndefinedMorphology
+      if method == Magick::UndefinedMorphology && imagemagick_version_at_least?("7.1.2-37")
+        expect { image.morphology(method, 2, kernel) }.to raise_error(RuntimeError)
+        next
+      end
 
       result = image.morphology(method, 2, kernel)
       expect(result).to be_instance_of(described_class)

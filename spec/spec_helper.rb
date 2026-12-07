@@ -23,6 +23,7 @@ RSpec.configure do |config|
   config.include(TestHelpers)
   config.include(GCCompaction)
   config.include(ImageMagickVersion)
+  config.extend(ImageMagickVersion)
   config.include(ResourceLimits)
 end
 

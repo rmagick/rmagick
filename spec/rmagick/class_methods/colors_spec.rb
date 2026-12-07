@@ -16,9 +16,7 @@ RSpec.describe Magick, '.colors' do
     described_class.colors { |c| expect(c).to be_instance_of(Magick::Color) }
   end
 
-  # ImageMagick 6 on Windows crashes when it loads any colors.xml of
-  # MAGICK_CONFIGURE_PATH, with or without a name.
-  it "returns nil for the name of a color that has none", unless: Gem.win_platform? && Gem::Version.new(Magick::IMAGEMAGICK_VERSION) < Gem::Version.new("7.0.0") do
+  def colors_with_a_nameless_color(script)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "colors.xml"), <<~XML)
         <?xml version="1.0"?>
@@ -26,18 +24,26 @@ RSpec.describe Magick, '.colors' do
           <color color="rgb(1,2,3)" compliance="SVG"/>
         </colormap>
       XML
-      script = "color = Magick.colors.find { |c| c.name.nil? }; Magick.colors { |_| nil }; print color.color.to_color(Magick::AllCompliance, false, 8, true)"
-      output, errors, status = Open3.capture3({ "MAGICK_CONFIGURE_PATH" => dir }, *rmagick_command(script))
-
-      # ImageMagick 7.1.2-37 and later reject a color without a name.
-      if imagemagick_version_at_least?("7.1.2-37")
-        expect(status).not_to be_success
-        expect(errors).to include("MissingColorName")
-      else
-        expect(status).to be_success, errors
-        expect(output).to eq("#010203")
-      end
+      Open3.capture3({ "MAGICK_CONFIGURE_PATH" => dir }, *rmagick_command(script))
     end
+  end
+
+  # ImageMagick 6 on Windows crashes when it loads any colors.xml of
+  # MAGICK_CONFIGURE_PATH, with or without a name. ImageMagick 7.1.2-37 and
+  # later reject a color without a name.
+  it "returns nil for the name of a color that has none", unless: (Gem.win_platform? && Gem::Version.new(Magick::IMAGEMAGICK_VERSION) < Gem::Version.new("7.0.0")) || imagemagick_version_at_least?("7.1.2-37") do
+    script = "color = Magick.colors.find { |c| c.name.nil? }; Magick.colors { |_| nil }; print color.color.to_color(Magick::AllCompliance, false, 8, true)"
+    output, errors, status = colors_with_a_nameless_color(script)
+
+    expect(status).to be_success, errors
+    expect(output).to eq("#010203")
+  end
+
+  it "raises MissingColorName for a color that has no name", if: imagemagick_version_at_least?("7.1.2-37") do
+    _output, errors, status = colors_with_a_nameless_color("Magick.colors")
+
+    expect(status).not_to be_success
+    expect(errors).to include("MissingColorName")
   end
 
   it "returns the value that the block breaks with" do
