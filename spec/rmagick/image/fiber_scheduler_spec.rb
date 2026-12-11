@@ -97,7 +97,7 @@ RSpec.describe Magick::Image, if: offloading do
       image = red_image
       errors = nil
       scheduler.before_next_operation do
-        Fiber.schedule { errors = [attempt { image.freeze }, attempt { Ractor.make_shareable(image) }] }
+        Fiber.schedule { errors = [attempt { image.freeze }, attempt { make_shareable(image) }] }
       end
 
       scheduler.run { image.flip! }
@@ -212,7 +212,7 @@ RSpec.describe Magick::Image, if: offloading do
       kernel = Magick::KernelInfo.new("3x3: 1,1,1,1,1,1,1,1,1")
       errors = nil
       scheduler.before_next_operation do
-        Fiber.schedule { errors = [attempt { kernel.freeze }, attempt { Ractor.make_shareable(kernel) }] }
+        Fiber.schedule { errors = [attempt { kernel.freeze }, attempt { make_shareable(kernel) }] }
       end
 
       scheduler.run { kernel.scale(2, Magick::NoValue) }
