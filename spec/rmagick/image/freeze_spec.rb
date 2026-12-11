@@ -44,7 +44,7 @@ RSpec.describe Magick::Image, '#freeze' do
     image = described_class.new(20, 20)
     errors = []
     freeze = lambda do
-      [-> { image.freeze }, -> { Ractor.make_shareable(image) }].each do |attempt|
+      [-> { image.freeze }, -> { make_shareable_unwrapped(image) }].each do |attempt|
         attempt.call
       rescue RuntimeError => e
         errors << e.message

@@ -5,6 +5,7 @@ require_relative 'support/matchers'
 require_relative 'support/gc_compaction'
 require_relative 'support/helpers'
 require_relative 'support/imagemagick_version'
+require_relative 'support/ractor_helpers'
 require_relative 'support/resource_limits'
 require_relative 'support/to_str_duck'
 
@@ -24,6 +25,7 @@ RSpec.configure do |config|
   config.include(GCCompaction)
   config.include(ImageMagickVersion)
   config.extend(ImageMagickVersion)
+  config.include(RactorHelpers)
   config.include(ResourceLimits)
 end
 
