@@ -48,7 +48,10 @@ if ($installed) {
   Write-Host "ImageMagick is not installed. Skipping."
 }
 
-Start-Process -FilePath (Join-Path $env:TEMP $installer) -ArgumentList "/DIR=$imagemagick_dir /VERYSILENT /NORESTART /TASKS=install_Devel"
+$process = Start-Process -FilePath (Join-Path $env:TEMP $installer) -ArgumentList "/DIR=$imagemagick_dir /VERYSILENT /NORESTART /TASKS=install_Devel" -Wait -PassThru
+if ($process.ExitCode -ne 0) {
+  throw "ImageMagick installer failed with exit code $($process.ExitCode)"
+}
 
 if ($env:GITHUB_PATH) {
   Add-Content $env:GITHUB_PATH $imagemagick_dir
