@@ -22,6 +22,13 @@ $gs_installer = "$env:TEMP\gs_installer.exe"
 Invoke-WebRequest -Uri "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/gs10080w64.exe" -OutFile $gs_installer
 7z x $gs_installer "-o$ghostscript_dir" -y
 
+$repo = "ImageMagick/ImageMagick"
+if ($env:IMAGEMAGICK_VERSION -like "6.*") {
+  $repo = "ImageMagick/ImageMagick6"
+}
+$installer = "ImageMagick-$env:IMAGEMAGICK_VERSION-Q16-$arch-dll.exe"
+gh release download $env:IMAGEMAGICK_VERSION -R $repo -p $installer -D $env:TEMP --clobber
+
 # remove the ImageMagick of the runner image, which has no C/C++ library and dll that RMagick needs
 $uninstall_keys = @(
   "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
@@ -41,13 +48,7 @@ if ($installed) {
   Write-Host "ImageMagick is not installed. Skipping."
 }
 
-$repo = "ImageMagick/ImageMagick"
-if ($env:IMAGEMAGICK_VERSION -like "6.*") {
-  $repo = "ImageMagick/ImageMagick6"
-}
-$installer = "ImageMagick-$env:IMAGEMAGICK_VERSION-Q16-$arch-dll.exe"
-gh release download $env:IMAGEMAGICK_VERSION -R $repo -p $installer
-Start-Process -FilePath $installer -ArgumentList "/DIR=$imagemagick_dir /VERYSILENT /NORESTART /TASKS=install_Devel"
+Start-Process -FilePath (Join-Path $env:TEMP $installer) -ArgumentList "/DIR=$imagemagick_dir /VERYSILENT /NORESTART /TASKS=install_Devel"
 
 if ($env:GITHUB_PATH) {
   Add-Content $env:GITHUB_PATH $imagemagick_dir
