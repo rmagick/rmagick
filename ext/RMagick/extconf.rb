@@ -196,7 +196,19 @@ module RMagick
         message "%s", msg
       end
 
-      packages.first
+      prefer_pkg_config_path(packages).first
+    end
+
+    # The package lists go from Q64HDRI to Q8, so without this a system Q16HDRI
+    # would win over a Q16 that PKG_CONFIG_PATH points to.
+    def prefer_pkg_config_path(packages)
+      dirs = (with_config('pkg-config-path') || ENV['PKG_CONFIG_PATH']).to_s.split(File::PATH_SEPARATOR)
+      dirs = dirs.filter_map { |dir| File.expand_path(dir) unless dir.empty? }
+
+      packages.sort_by.with_index do |package, index|
+        dir = File.expand_path(File.dirname(PKGConfig.package_config(package).pc_path))
+        [dirs.index(dir) || dirs.length, index]
+      end
     end
 
     def search_paths_for_windows
