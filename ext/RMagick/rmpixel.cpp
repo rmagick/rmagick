@@ -742,10 +742,11 @@ Pixel_from_MagickPixel(const MagickPixel *pp)
     pixel->blue    = pp->blue;
 #if defined(IMAGEMAGICK_7)
     pixel->alpha   = pp->alpha;
+    pixel->black   = pp->black;
 #else
     pixel->opacity = pp->opacity;
-#endif
     pixel->black   = pp->index;
+#endif
 
     return obj;
 }

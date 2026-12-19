@@ -16,12 +16,12 @@ RSpec.describe Magick, '.colors' do
     described_class.colors { |c| expect(c).to be_instance_of(Magick::Color) }
   end
 
-  def colors_with_a_nameless_color(script)
+  def colors_with(color, script)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "colors.xml"), <<~XML)
         <?xml version="1.0"?>
         <colormap>
-          <color color="rgb(1,2,3)" compliance="SVG"/>
+          #{color}
         </colormap>
       XML
       Open3.capture3({ "MAGICK_CONFIGURE_PATH" => dir }, *rmagick_command(script))
@@ -33,7 +33,7 @@ RSpec.describe Magick, '.colors' do
   # later reject a color without a name.
   it "returns nil for the name of a color that has none", unless: (Gem.win_platform? && !imagemagick_version_at_least?("7.0.0")) || imagemagick_version_at_least?("7.1.2-37") do
     script = "color = Magick.colors.find { |c| c.name.nil? }; Magick.colors { |_| nil }; print color.color.to_color(Magick::AllCompliance, false, 8, true)"
-    output, errors, status = colors_with_a_nameless_color(script)
+    output, errors, status = colors_with('<color color="rgb(1,2,3)" compliance="SVG"/>', script)
 
     expect(status).to be_success, errors
     expect(output).to eq("#010203")
@@ -41,10 +41,18 @@ RSpec.describe Magick, '.colors' do
 
   it "raises MissingColorName for a color that has no name", if: imagemagick_version_at_least?("7.1.2-37") do
     script = "begin; Magick.colors; rescue Magick::ImageMagickError => e; print e.message; end"
-    output, errors, status = colors_with_a_nameless_color(script)
+    output, errors, status = colors_with('<color color="rgb(1,2,3)" compliance="SVG"/>', script)
 
     expect(status).to be_success, errors
     expect(output).to include("MissingColorName")
+  end
+
+  it "returns the black of a CMYK color", unless: Gem.win_platform? && !imagemagick_version_at_least?("7.0.0") do
+    script = 'print Magick.colors.find { |c| c.name == "rmagickcmyk" }.color.black'
+    output, errors, status = colors_with('<color name="rmagickcmyk" color="cmyk(10%,20%,30%,40%)" compliance="SVG"/>', script)
+
+    expect(status).to be_success, errors
+    expect(Integer(output)).to eq((Magick::QuantumRange * 0.4).round)
   end
 
   it "returns the value that the block breaks with" do
