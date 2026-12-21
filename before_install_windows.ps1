@@ -4,7 +4,7 @@ $ProgressPreference = "SilentlyContinue"
 
 if (-not $env:IMAGEMAGICK_VERSION) {
   Write-Host "you must specify an ImageMagick version."
-  Write-Host "example: '`$env:IMAGEMAGICK_VERSION = `"7.1.2-37`"; ./before_install_windows.ps1'"
+  Write-Host "example: '`$env:IMAGEMAGICK_VERSION = `"7.1.2-38`"; ./before_install_windows.ps1'"
   exit 1
 }
 
