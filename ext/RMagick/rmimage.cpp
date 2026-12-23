@@ -203,6 +203,7 @@ DEFINE_GVL_STUB4(RaiseImage, Image *, const RectangleInfo *, const MagickBoolean
 DEFINE_GVL_STUB4(RandomThresholdImage, Image *, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB4(RemapImage, const QuantizeInfo *, Image *, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB5(ResampleImage, const Image *, const double, const double, const FilterType, ExceptionInfo *);
+DEFINE_GVL_STUB2(ResetImagePixels, Image *, ExceptionInfo *);
 DEFINE_GVL_STUB5(ResizeImage, const Image *, const size_t, const size_t, const FilterType, ExceptionInfo *);
 DEFINE_GVL_STUB6(SegmentImage, Image *, const ColorspaceType, const MagickBooleanType, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB5(SelectiveBlurImage, const Image *, const double, const double, const double, ExceptionInfo *);
@@ -295,6 +296,9 @@ DEFINE_GVL_STUB3(RaiseImage, Image *, const RectangleInfo *, const MagickBoolean
 DEFINE_GVL_STUB4(RandomThresholdImageChannel, Image *, const ChannelType, const char *, ExceptionInfo *);
 DEFINE_GVL_STUB3(RemapImage, const QuantizeInfo *, Image *, const Image *);
 DEFINE_GVL_STUB6(ResampleImage, const Image *, const double, const double, const FilterTypes, const double, ExceptionInfo *);
+#if defined(IMAGEMAGICK_GREATER_THAN_EQUAL_6_9_10)
+DEFINE_GVL_STUB2(ResetImagePixels, Image *, ExceptionInfo *);
+#endif
 DEFINE_GVL_STUB6(ResizeImage, const Image *, const size_t, const size_t, const FilterTypes, const double, ExceptionInfo *);
 DEFINE_GVL_STUB5(SegmentImage, Image *, const ColorspaceType, const MagickBooleanType, const double, const double);
 DEFINE_GVL_STUB6(SelectiveBlurImageChannel, const Image *, const ChannelType, const double, const double,  const double, ExceptionInfo *);
@@ -11483,6 +11487,31 @@ Image_initialize(int argc, VALUE *argv, VALUE self)
     call.update(self).run<void>();
     check_new_image_exception(image, cols, rows);
 #endif
+
+    // The memory of the pixels is not initialized, and the fill may leave some of
+    // them as they are. Make them black before the colorspace changes.
+    if (!NIL_P(fill))
+    {
+#if defined(IMAGEMAGICK_7)
+        exception = AcquireExceptionInfo();
+        DECLARE_GVL_CALL(call, ResetImagePixels, image, exception);
+        call.update(self).release(exception).run<void>();
+        CHECK_EXCEPTION();
+        DestroyExceptionInfo(exception);
+#elif defined(IMAGEMAGICK_GREATER_THAN_EQUAL_6_9_10)
+        DECLARE_GVL_CALL(call, ResetImagePixels, image, &image->exception);
+        call.update(self).run<void>();
+        check_new_image_exception(image, cols, rows);
+#else
+        PixelPacket background_color = image->background_color;
+
+        image->background_color = PixelPacket();
+        DECLARE_GVL_CALL(call, SetImageBackgroundColor, image);
+        call.update(self).run<void>();
+        image->background_color = background_color;
+        check_new_image_exception(image, cols, rows);
+#endif
+    }
 
     rm_sync_image_options(image, info, self);
 
