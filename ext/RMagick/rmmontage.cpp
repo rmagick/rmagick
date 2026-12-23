@@ -537,13 +537,10 @@ Montage_tile_eq(VALUE self, VALUE tile_arg)
 
 
 /**
- * Set title value. A title whose first non-blank character is '@', or that contains a
- * %[fx:@...], %[hex:@...] or %[pixel:@...] escape, is rejected because ImageMagick reads the
- * file it names.
+ * Set title value. The title is drawn as it is: a %[...] or %x escape in it is not replaced.
  *
  * @param title [String] the title
  * @return [String] the given title
- * @raise [ArgumentError] if the title names a file with '@'
  */
 VALUE
 Montage_title_eq(VALUE self, VALUE title)
@@ -554,12 +551,11 @@ Montage_title_eq(VALUE self, VALUE title)
     montage = get_writable_montage(self);
     title_cstr = StringValueCStr(title);
 
-    if (rm_has_file_reference(title_cstr))
-    {
-        rb_raise(rb_eArgError, "the title must not name a file with '@'");
-    }
-
-    magick_clone_string(&montage->info->title, title_cstr);
+    VALUE escaped_buf;
+    char *escaped = ALLOCV_N(char, escaped_buf, 2 * (strlen(title_cstr) + 1));
+    rm_escape_property_text(title_cstr, escaped);
+    magick_clone_string(&montage->info->title, escaped);
+    ALLOCV_END(escaped_buf);
     return title;
 }
 

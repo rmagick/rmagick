@@ -12615,30 +12615,6 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
 
 
 /**
- * Escape the characters that InterpretImageProperties() interprets, so that it returns the text
- * as it is.
- *
- * No Ruby usage (internal function)
- *
- * @param text the text
- * @param escaped the buffer for the escaped text, at least twice as long as the text and its NUL
- */
-static void
-escape_property_text(const char *text, char *escaped)
-{
-    for (; *text != '\0'; text++)
-    {
-        if (*text == '\\' || *text == '%' || *text == '&' || *text == '@')
-        {
-            *escaped++ = '\\';
-        }
-        *escaped++ = *text;
-    }
-    *escaped = '\0';
-}
-
-
-/**
  * Produce an image that looks like a Polaroid instant picture. If the image has a "Caption"
  * property, the value is used as a caption. The caption is drawn as it is: a %[...] or %x escape
  * in it is not replaced, and a caption that begins with '@' does not name a file to read.
@@ -12696,7 +12672,7 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     if (caption)
     {
         escaped = ALLOCV_N(char, escaped_buf, 2 * (strlen(caption) + 1));
-        escape_property_text(caption, escaped);
+        rm_escape_property_text(caption, escaped);
     }
 
     clone = rm_clone_image(image, self);

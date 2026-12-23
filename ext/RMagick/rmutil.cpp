@@ -191,6 +191,68 @@ rm_strnlen_s(const char *str, size_t strsz)
 
 
 /**
+ * Escape the characters that InterpretImageProperties() interprets, so that it returns the text
+ * as it is. The blanks are escaped because it skips those at the beginning of the text.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param text the text
+ * @param escaped the buffer for the escaped text, at least twice as long as the text and its NUL
+ * @see rm_unescape_property_text
+ */
+void
+rm_escape_property_text(const char *text, char *escaped)
+{
+    for (; *text != '\0'; text++)
+    {
+        if (*text == '\n' || *text == '\r')
+        {
+            // A backslash before the character itself would remove it.
+            *escaped++ = '\\';
+            *escaped++ = *text == '\n' ? 'n' : 'r';
+            continue;
+        }
+        if (*text == '\\' || *text == '%' || *text == '&' || *text == '@' || isspace((int) ((unsigned char) *text)))
+        {
+            *escaped++ = '\\';
+        }
+        *escaped++ = *text;
+    }
+    *escaped = '\0';
+}
+
+
+/**
+ * Undo rm_escape_property_text().
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param escaped the escaped text
+ * @return the text as a String
+ */
+VALUE
+rm_unescape_property_text(const char *escaped)
+{
+    VALUE str = rb_str_new2(escaped);
+    char *text = RSTRING_PTR(str);
+
+    for (; *escaped != '\0'; escaped++)
+    {
+        char c = *escaped;
+
+        if (c == '\\' && escaped[1] != '\0')
+        {
+            escaped++;
+            c = *escaped == 'n' ? '\n' : *escaped == 'r' ? '\r' : *escaped;
+        }
+        *text++ = c;
+    }
+    rb_str_set_len(str, text - RSTRING_PTR(str));
+    return str;
+}
+
+
+/**
  * Return true if InterpretImageProperties() would read a file the string names, that is, if its
  * first non-blank character is '@', or if it contains a %[fx:...], %[hex:...] or %[pixel:...]
  * escape whose expression begins with '@'.

@@ -1188,6 +1188,8 @@ extern VALUE  rm_freeze(VALUE);
 extern int    rm_strcasecmp(const char *, const char *);
 extern int    rm_strncasecmp(const char *, const char *, size_t);
 extern size_t rm_strnlen_s(const char *, size_t);
+extern void   rm_escape_property_text(const char *, char *);
+extern VALUE  rm_unescape_property_text(const char *);
 extern bool   rm_has_file_reference(const char *);
 extern void   rm_check_ary_len(VALUE, long);
 extern bool   rm_check_init_copy(VALUE, VALUE);
