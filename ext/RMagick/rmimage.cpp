@@ -12473,8 +12473,10 @@ Image_pixel_color(int argc, VALUE *argv, VALUE self)
 #else
         old_color = *old_pixel;
         indexes = const_cast<IndexPacket *>(GetCacheViewVirtualIndexQueue(view));
-        // PseudoClass
-        if (image->storage_class == PseudoClass)
+        // Some readers, such as that of TGA, keep an index that the colormap does
+        // not have, and a pinged image can have no colormap. Use the color of the
+        // pixel then.
+        if (image->storage_class == PseudoClass && image->colormap && indexes && *indexes >= 0 && *indexes < image->colors)
         {
             old_color = image->colormap[(unsigned long)*indexes];
         }

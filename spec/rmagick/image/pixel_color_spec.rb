@@ -133,4 +133,30 @@ RSpec.describe Magick::Image, '#pixel_color' do
 
     expect(image.pixel_color(0, 0, 'white').black).to eq(Magick::QuantumRange)
   end
+
+  # Regression: ImageMagick 6 keeps indexes that the colormap does not have, and memory outside of it was read.
+  # ImageMagick before 6.9.12-65 and 7.1.0-50 cannot read this image.
+  it 'returns the colors of a 1-bit TGA image with a colormap', if: imagemagick_version_at_least?(Magick::IMAGEMAGICK_VERSION.start_with?('6.') ? '6.9.12-65' : '7.1.0-50') do
+    header = [0, 1, 1, 0, 2, 24, 0, 0, 7, 1, 1, 0x20].pack('CCCvvCvvvvCC')
+    colormap = [0, 128, 255, 255, 128, 0].pack('C6')
+    image = described_class.from_blob(header + colormap + [0b00000010].pack('C')) { |options| options.format = 'TGA' }.first
+
+    colors = Array.new(7) { |x| image.pixel_color(x, 0).to_color(Magick::AllCompliance, false, 8, true) }
+
+    orange = '#FF8000'
+    blue = '#0080FF'
+    expect(colors).to eq([orange, orange, orange, orange, orange, orange, blue])
+  end
+
+  # Regression: ImageMagick 6 crashed because the image has no colormap.
+  it 'returns a color of a pinged palette image' do
+    Tempfile.create(['palette', '.tga'], binmode: true) do |file|
+      file.write([0, 1, 1, 0, 2, 24, 0, 0, 1, 1, 8, 0x20].pack('CCCvvCvvvvCC'), [0, 128, 255, 255, 128, 0, 1].pack('C7'))
+      file.flush
+      image = described_class.ping(file.path).first
+      image.class_type = Magick::PseudoClass
+
+      expect(image.pixel_color(0, 0).to_color(Magick::AllCompliance, false, 8, true)).to eq('#000000')
+    end
+  end
 end
