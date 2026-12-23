@@ -52,4 +52,45 @@ RSpec.describe Magick::Image, '#new' do
     expect { image.__send__(:initialize, 5, 5) }.to raise_error(FrozenError)
     expect(image.columns).to eq(2)
   end
+
+  # Free images full of a color, so that the next image of the same size gets their memory.
+  def free_images(columns, rows)
+    3.times do
+      image = described_class.new(columns, rows)
+      image.import_pixels(0, 0, columns, rows, 'RGB', [Magick::QuantumRange / 2] * (3 * columns * rows))
+      image.destroy!
+    end
+  end
+
+  # Regression: these pixels kept what was in the memory before, such as the pixels of another image.
+  it 'makes the pixels that the fill does not write black' do
+    transparent = described_class.new(10, 10) { |options| options.background_color = 'transparent' }
+    writes_nothing = Class.new { def fill(image) = image }
+    fills = [Magick::TextureFill.new(transparent), writes_nothing.new]
+    blacks = {
+      ['RGB', Magick::SRGBColorspace] => [0, 0, 0],
+      ['CMYK', Magick::CMYKColorspace] => [0, 0, 0, Magick::QuantumRange]
+    }
+
+    fills.product(blacks.to_a) do |fill, ((map, colorspace), black)|
+      pixels = Array.new(10) do
+        free_images(50, 50)
+        image = described_class.new(50, 50, fill) { |options| options.colorspace = colorspace }
+        image.export_pixels(0, 0, 50, 50, map).each_slice(map.size).uniq
+      end
+
+      expect(pixels).to all(eq([black]))
+    end
+  end
+
+  it 'sets the black channel to 0 for a GradientFill' do
+    points = [[0, 0, 0, 0], [0, 0, 0, 200], [0, 0, 300, 0], [0, 0, 300, 200], [0, 0, 200, 300]]
+
+    points.each do |x1, y1, x2, y2|
+      fill = Magick::GradientFill.new(x1, y1, x2, y2, 'red', 'blue')
+      image = described_class.new(300, 200, fill) { |options| options.colorspace = Magick::CMYKColorspace }
+
+      expect(image.export_pixels(0, 0, 300, 200, 'K').uniq).to eq([0])
+    end
+  end
 end

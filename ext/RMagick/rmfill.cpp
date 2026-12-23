@@ -50,6 +50,26 @@ const rb_data_type_t rm_texture_fill_data_type = {
 
 DEFINE_GVL_STUB2(SyncAuthenticPixels, Image *, ExceptionInfo *);
 
+#if defined(IMAGEMAGICK_6)
+/**
+ * Set the black channel of the queued pixels to 0.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image that QueueAuthenticPixels was called with
+ * @param count the number of the queued pixels
+ */
+static void
+clear_black_channel(Image *image, size_t count)
+{
+    // The indexes of a PseudoClass image are those of its colormap.
+    if (image->colorspace == CMYKColorspace && image->storage_class == DirectClass)
+    {
+        memset(GetAuthenticIndexQueue(image), 0, count * sizeof(IndexPacket));
+    }
+}
+#endif
+
 
 /**
  * Free GradientFill or GradientFill subclass object (except for TextureFill).
@@ -196,6 +216,9 @@ point_fill(
 
         row_pixels = QueueAuthenticPixels(image, 0, y, image->columns, 1, exception);
         CHECK_EXCEPTION();
+#if defined(IMAGEMAGICK_6)
+        clear_black_channel(image, image->columns);
+#endif
 
         for (x = 0; x < (ssize_t) image->columns; x++)
         {
@@ -205,6 +228,7 @@ point_fill(
             SetPixelRed(image,   ROUND_TO_QUANTUM(start_color->red   + (distance * red_step)), row_pixels);
             SetPixelGreen(image, ROUND_TO_QUANTUM(start_color->green + (distance * green_step)), row_pixels);
             SetPixelBlue(image,  ROUND_TO_QUANTUM(start_color->blue  + (distance * blue_step)), row_pixels);
+            SetPixelBlack(image, 0, row_pixels);
             SetPixelAlpha(image, OpaqueAlpha, row_pixels);
 
             row_pixels += GetPixelChannels(image);
@@ -283,6 +307,7 @@ vertical_fill(
             SetPixelRed(image,   ROUND_TO_QUANTUM(start_color->red   + (distance * red_step)), row_pixels);
             SetPixelGreen(image, ROUND_TO_QUANTUM(start_color->green + (distance * green_step)), row_pixels);
             SetPixelBlue(image,  ROUND_TO_QUANTUM(start_color->blue  + (distance * blue_step)), row_pixels);
+            SetPixelBlack(image, 0, row_pixels);
             SetPixelAlpha(image, OpaqueAlpha, row_pixels);
 
             row_pixels += GetPixelChannels(image);
@@ -321,6 +346,7 @@ vertical_fill(
         }
 
         memcpy(row_pixels, master, image->columns * sizeof(PixelPacket));
+        clear_black_channel(image, image->columns);
 
         DECLARE_GVL_CALL(call, SyncAuthenticPixels, image, exception);
         call.update(image_obj).keep_thread().free_buffer(master).release(exception).run<void>();
@@ -393,6 +419,7 @@ horizontal_fill(
             SetPixelRed(image,   ROUND_TO_QUANTUM(start_color->red   + (distance * red_step)), row_pixels);
             SetPixelGreen(image, ROUND_TO_QUANTUM(start_color->green + (distance * green_step)), row_pixels);
             SetPixelBlue(image,  ROUND_TO_QUANTUM(start_color->blue  + (distance * blue_step)), row_pixels);
+            SetPixelBlack(image, 0, row_pixels);
             SetPixelAlpha(image, OpaqueAlpha, row_pixels);
 
             row_pixels += GetPixelChannels(image);
@@ -430,6 +457,7 @@ horizontal_fill(
         }
 
         memcpy(col_pixels, master, image->rows * sizeof(PixelPacket));
+        clear_black_channel(image, image->rows);
 
         DECLARE_GVL_CALL(call, SyncAuthenticPixels, image, exception);
         call.update(image_obj).keep_thread().free_buffer(master).release(exception).run<void>();
@@ -526,6 +554,9 @@ v_diagonal_fill(
 
         row_pixels = QueueAuthenticPixels(image, 0, y, image->columns, 1, exception);
         CHECK_EXCEPTION();
+#if defined(IMAGEMAGICK_6)
+        clear_black_channel(image, image->columns);
+#endif
 
         for (x = 0; x < (ssize_t) image->columns; x++)
         {
@@ -534,6 +565,7 @@ v_diagonal_fill(
             SetPixelRed(image,   ROUND_TO_QUANTUM(start_color->red   + (distance * red_step)), row_pixels);
             SetPixelGreen(image, ROUND_TO_QUANTUM(start_color->green + (distance * green_step)), row_pixels);
             SetPixelBlue(image,  ROUND_TO_QUANTUM(start_color->blue  + (distance * blue_step)), row_pixels);
+            SetPixelBlack(image, 0, row_pixels);
             SetPixelAlpha(image, OpaqueAlpha, row_pixels);
 
             row_pixels += GetPixelChannels(image);
@@ -635,6 +667,9 @@ h_diagonal_fill(
 
         row_pixels = QueueAuthenticPixels(image, 0, y, image->columns, 1, exception);
         CHECK_EXCEPTION();
+#if defined(IMAGEMAGICK_6)
+        clear_black_channel(image, image->columns);
+#endif
 
         for (x = 0; x < (ssize_t) image->columns; x++)
         {
@@ -643,6 +678,7 @@ h_diagonal_fill(
             SetPixelRed(image,   ROUND_TO_QUANTUM(start_color->red   + (distance * red_step)), row_pixels);
             SetPixelGreen(image, ROUND_TO_QUANTUM(start_color->green + (distance * green_step)), row_pixels);
             SetPixelBlue(image,  ROUND_TO_QUANTUM(start_color->blue  + (distance * blue_step)), row_pixels);
+            SetPixelBlack(image, 0, row_pixels);
             SetPixelAlpha(image, OpaqueAlpha, row_pixels);
 
             row_pixels += GetPixelChannels(image);
