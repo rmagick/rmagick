@@ -1309,44 +1309,70 @@ module Magick
 
     private
 
-    # The settings that make the resize filters read more than 4 pixels away
+    # The settings that make the resize filters read farther than usual
     FILTER_WIDTH_ARTIFACTS = %w[filter:blur filter:lobes filter:sigma filter:support].freeze
     private_constant :FILTER_WIDTH_ARTIFACTS
+
+    # The number of pixels that resize_to_fill! may resize only to crop them
+    MAX_CROPPED_PIXELS = 32 * 1024 * 1024
+    private_constant :MAX_CROPPED_PIXELS
 
     # The scaled length of a side, rounded as resize! does it for resize_to_fill!
     def scaled_length(length, scale)
       (scale * length + 0.5).floor
     end
 
-    # The number of pixels that resize_to_fill! may enlarge an image to
-    # before it crops it. A long and thin image could take gigabytes.
+    # The number of pixels that resize_to_fill! may resize an image to
+    # before it crops it. A long image could take gigabytes.
     def fill_pixel_limit(ncols, nrows)
       10 * [columns * rows, ncols * nrows].max
     end
 
-    # Whether resize_to_fill! should not enlarge all of the image
+    # The same limit for an image that can be cropped first. This includes the
+    # pixels of the part, since resizing only that part needs a copy of it.
+    def fill_whole_limit(ncols, nrows, scale)
+      result = ncols * nrows
+      [fill_pixel_limit(ncols, nrows), result + (result / (scale**2)) + MAX_CROPPED_PIXELS].min
+    end
+
+    # Whether resize_to_fill! should not resize all of the image
     def fill_from_part?(ncols, nrows, scale)
       [ncols, nrows].min >= 1 &&
-        scaled_length(columns, scale) * scaled_length(rows, scale) > fill_pixel_limit(ncols, nrows) &&
+        scaled_length(columns, scale) * scaled_length(rows, scale) > fill_whole_limit(ncols, nrows, scale) &&
         FILTER_WIDTH_ARTIFACTS.none? { |name| artifact(name) }
     end
 
-    # Enlarge only the part of a long and thin image that resize_to_fill!
-    # keeps. The pixels can differ slightly from those of the whole image
-    # enlarged.
+    # The part of a side is resized to a whole number of pixels, so its scale
+    # can differ from that of the whole side. Choose the first length that moves
+    # no pixel of the result by 1/50 pixel or more, or else the one that moves
+    # them the least. Return it and its scaled length.
+    def fill_part_lengths(lengths, long, scaled_long, target)
+      ratio = scaled_long.fdiv(long)
+      scaled = ->(length) { scaled_long - (2 * ((scaled_long - (length * ratio)) / 2).round) }
+      shift = ->(length) { (scaled[length] - (length * ratio)).abs * target / scaled[length] }
+
+      best = lengths.find { |length| shift[length] < 0.02 } || lengths.min_by(&shift)
+      [best, scaled[best]]
+    end
+
+    # Resize only the part of a long image that resize_to_fill! keeps. The
+    # pixels can differ slightly from those of the whole image resized.
     def fill_from_part!(ncols, nrows, scale, gravity)
       tall = rows * ncols > columns * nrows
       long, short, target = tall ? [rows, columns, nrows] : [columns, rows, ncols]
       size = ->(long_side, short_side) { tall ? [short_side, long_side] : [long_side, short_side] }
 
-      # Keep 4 more pixels on each side for the resize filter. Drop an even
+      scaled_long = scaled_length(long, scale)
+      new_short = scaled_length(short, scale)
+      limit = fill_whole_limit(ncols, nrows, scale)
+
+      # Keep more pixels on each side for the resize filter. Drop an even
       # number of pixels, or the center would move by half a pixel.
-      kept = (target / scale).ceil + 8
+      kept = (target / scale).ceil + (2 * (4 / [scale, 1].min).ceil)
       kept += 1 if (long - kept).odd?
       kept = [kept, long].min
-      new_long = scaled_length(kept, scale)
-      new_long += new_long > scale * kept ? -1 : 1 if (scaled_length(long, scale) - new_long).odd?
-      new_short = scaled_length(short, scale)
+      longest = (limit / (short + (new_short * scale))).floor.clamp(kept, [kept * 3 / 2, long].min)
+      kept, new_long = fill_part_lengths(kept.step(longest, 2), long, scaled_long, target)
 
       # Work on a new image, so that a failure leaves this one unchanged.
       part = crop(gravity, *size[kept, short], true)
