@@ -12,6 +12,28 @@ RSpec.describe Magick::Image, '#properties' do
     expect(image.properties).to eq(expected_properties)
   end
 
+  # Regression: ImageMagick 6 evaluates a property that is named "fx:...", even
+  # when the image has a value for it. The name can come from an image file.
+  context "with a property whose name begins with 'fx:'" do
+    let(:properties) { { "comment" => "str_1", "fx:1+1" => "str_2", "label" => "str_3" } }
+    let(:image) do
+      described_class.new(20, 20).tap do |image|
+        properties.each { |name, value| image[name] = value }
+      end
+    end
+
+    it "returns the stored values" do
+      expect(image.properties).to eq(properties)
+    end
+
+    it "yields the stored values" do
+      yielded = []
+      image.properties { |name, value| yielded << [name, value] }
+
+      expect(yielded).to match_array(properties.to_a)
+    end
+  end
+
   it "yields the properties of a frozen image" do
     image = described_class.new(20, 20)
     image["comment"] = "str_1"

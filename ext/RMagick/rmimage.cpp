@@ -14922,6 +14922,15 @@ Image_segment(int argc, VALUE *argv, VALUE self)
 }
 
 
+// GetImageProperty of ImageMagick 6 evaluates a stored "fx:" key, which an
+// image file can carry, and may free the key when it stores the result.
+static const char *
+get_stored_property(const Image *image, const char *property)
+{
+    return (const char *)GetValueFromSplayTree((SplayTreeInfo *)image->properties, property);
+}
+
+
 /**
  * If called with an associated block, properties runs the block once for each property defined for
  * the image. The block arguments are the property name and its value. If there is no block,
@@ -14943,9 +14952,6 @@ Image_properties(VALUE self)
     Image *image;
     VALUE attr_hash, ary;
     const char *property, *value;
-#if defined(IMAGEMAGICK_7)
-    ExceptionInfo *exception;
-#endif
 
     if (OBJ_FROZEN(self))
     {
@@ -14956,37 +14962,22 @@ Image_properties(VALUE self)
 
     image = rm_check_readable(self);
 
-#if defined(IMAGEMAGICK_7)
-    exception = AcquireExceptionInfo();
-#endif
-
     if (rb_block_given_p())
     {
         long i;
 
-        // Collect the properties first so that neither the ExceptionInfo nor
-        // the property iterator is held across rb_yield. The block may break
-        // or raise, which would otherwise leak the ExceptionInfo.
+        // Collect the properties first so that the property iterator is not
+        // held across rb_yield.
         ary = rb_ary_new();
 
         ResetImagePropertyIterator(image);
         property = GetNextImageProperty(image);
         while (property)
         {
-#if defined(IMAGEMAGICK_7)
-            value = GetImageProperty(image, property, exception);
-#else
-            value = GetImageProperty(image, property);
-#endif
+            value = get_stored_property(image, property);
             rb_ary_push(ary, rb_assoc_new(rb_str_new2(property), value ? rb_str_new2(value) : Qnil));
             property = GetNextImageProperty(image);
         }
-#if defined(IMAGEMAGICK_7)
-        CHECK_EXCEPTION();
-        DestroyExceptionInfo(exception);
-#else
-        rm_check_image_exception(image, RetainOnError);
-#endif
 
         for (i = 0; i < RARRAY_LEN(ary); i++)
         {
@@ -15006,20 +14997,10 @@ Image_properties(VALUE self)
         property = GetNextImageProperty(image);
         while (property)
         {
-#if defined(IMAGEMAGICK_7)
-            value = GetImageProperty(image, property, exception);
-#else
-            value = GetImageProperty(image, property);
-#endif
+            value = get_stored_property(image, property);
             rb_hash_aset(attr_hash, rb_str_new2(property), value ? rb_str_new2(value) : Qnil);
             property = GetNextImageProperty(image);
         }
-#if defined(IMAGEMAGICK_7)
-        CHECK_EXCEPTION();
-        DestroyExceptionInfo(exception);
-#else
-        rm_check_image_exception(image, RetainOnError);
-#endif
 
         RB_GC_GUARD(attr_hash);
 
