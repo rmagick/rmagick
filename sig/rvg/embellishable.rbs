@@ -118,6 +118,9 @@ module Magick
       private
 
       def align_to_viewport: (real scale) -> [Numeric?, Numeric?]
+      def too_large_to_scale?: (Float scale) -> bool
+      def drawable_from_part?: () -> bool
+      def composite_visible_part: (Utility::GraphicContext gc, Float scale) -> void
       def add_composite_primitive: (Utility::GraphicContext gc) -> void
       def init_viewbox: () -> void
 
