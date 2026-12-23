@@ -86,4 +86,51 @@ RSpec.describe Magick::Image, '#resize_to_fill' do
       end
     end
   end
+
+  # Regression: 1080x20000 to 1920x1080 took 1.8 GB.
+  it 'does not resize all of a large and tall image to pixels that it mostly crops' do
+    sizes = []
+    allow_any_instance_of(described_class).to receive(:resize!).and_wrap_original do |resize, columns, rows| # rubocop:disable RSpec/AnyInstance
+      sizes << (columns * rows)
+      resize.call(columns, rows)
+    end
+
+    # The scale is 3, and 2.5 with an odd number of rows.
+    [[500, 9000, 1500, 500], [600, 12_001, 1500, 500]].each do |columns, rows, new_columns, new_rows|
+      sizes.clear
+      image = described_class.new(columns, rows).resize_to_fill(new_columns, new_rows)
+
+      expect([image.columns, image.rows]).to eq([new_columns, new_rows])
+      expect(sizes.max).to be <= 2 * new_columns * new_rows
+    end
+  end
+
+  it 'scales the part of a tall image that it keeps like the whole image' do
+    sizes = []
+    allow_any_instance_of(described_class).to receive(:resize!).and_wrap_original do |resize, columns, rows| # rubocop:disable RSpec/AnyInstance
+      sizes << (columns * rows)
+      resize.call(columns, rows)
+    end
+
+    # The scale is 3.25, 0.25, 8, and a little less than 4. The pixels can move slightly in the last one.
+    [
+      [100, 2560, 325, 400, 0.0005],
+      [100, 4000, 25, 4, 0.0005],
+      [10, 100, 80, 8, 0.0005],
+      [60, 1234, 239, 400, 0.005]
+    ].each do |columns, rows, new_columns, new_rows, tolerance|
+      stub_const("#{described_class}::MAX_CROPPED_PIXELS", 5 * new_columns * new_rows)
+      image = described_class.new(columns, rows)
+      image.import_pixels(0, 0, columns, rows, 'I', Array.new(columns * rows) { |i| (i * i % 251) * Magick::QuantumRange / 250 })
+      whole = image.resize(new_columns, (rows * new_columns.fdiv(columns)).round)
+
+      [Magick::NorthWestGravity, Magick::CenterGravity, Magick::SouthEastGravity].each do |gravity|
+        expected = whole.crop(gravity, new_columns, new_rows, true)
+        sizes.clear
+        _, error = expected.compare_channel(image.resize_to_fill(new_columns, new_rows, gravity), Magick::MeanAbsoluteErrorMetric)
+        expect(error).to be <= tolerance
+        expect(sizes.max).to be < whole.columns * whole.rows / 2
+      end
+    end
+  end
 end
