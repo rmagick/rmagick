@@ -1036,7 +1036,11 @@ module Magick
       nrows ||= ncols
       if ncols != columns || nrows != rows
         scale = [ncols / columns.to_f, nrows / rows.to_f].max
-        resize!(scale * columns + 0.5, scale * rows + 0.5)
+        if fill_from_part?(ncols, nrows, scale)
+          fill_from_part!(ncols, nrows, scale, gravity)
+        else
+          resize!(scale * columns + 0.5, scale * rows + 0.5)
+        end
       end
       crop!(gravity, ncols, nrows, true) if ncols != columns || nrows != rows
       self
@@ -1302,6 +1306,63 @@ module Magick
         end
       end # class Magick::Image::View::Rows
     end # class Magick::Image::View
+
+    private
+
+    # The settings that make the resize filters read more than 4 pixels away
+    FILTER_WIDTH_ARTIFACTS = %w[filter:blur filter:lobes filter:sigma filter:support].freeze
+    private_constant :FILTER_WIDTH_ARTIFACTS
+
+    # The scaled length of a side, rounded as resize! does it for resize_to_fill!
+    def scaled_length(length, scale)
+      (scale * length + 0.5).floor
+    end
+
+    # The number of pixels that resize_to_fill! may enlarge an image to
+    # before it crops it. A long and thin image could take gigabytes.
+    def fill_pixel_limit(ncols, nrows)
+      10 * [columns * rows, ncols * nrows].max
+    end
+
+    # Whether resize_to_fill! should not enlarge all of the image
+    def fill_from_part?(ncols, nrows, scale)
+      [ncols, nrows].min >= 1 &&
+        scaled_length(columns, scale) * scaled_length(rows, scale) > fill_pixel_limit(ncols, nrows) &&
+        FILTER_WIDTH_ARTIFACTS.none? { |name| artifact(name) }
+    end
+
+    # Enlarge only the part of a long and thin image that resize_to_fill!
+    # keeps. The pixels can differ slightly from those of the whole image
+    # enlarged.
+    def fill_from_part!(ncols, nrows, scale, gravity)
+      tall = rows * ncols > columns * nrows
+      long, short, target = tall ? [rows, columns, nrows] : [columns, rows, ncols]
+      size = ->(long_side, short_side) { tall ? [short_side, long_side] : [long_side, short_side] }
+
+      # Keep 4 more pixels on each side for the resize filter. Drop an even
+      # number of pixels, or the center would move by half a pixel.
+      kept = (target / scale).ceil + 8
+      kept += 1 if (long - kept).odd?
+      kept = [kept, long].min
+      new_long = scaled_length(kept, scale)
+      new_long += new_long > scale * kept ? -1 : 1 if (scaled_length(long, scale) - new_long).odd?
+      new_short = scaled_length(short, scale)
+
+      # Work on a new image, so that a failure leaves this one unchanged.
+      part = crop(gravity, *size[kept, short], true)
+      if new_long * new_short > fill_pixel_limit(ncols, nrows)
+        # Enlarge and crop the long side first, while the image is still thin.
+        part.resize!(*size[new_long, short]).crop!(gravity, *size[target, short], true)
+        new_long = target
+      end
+      part.resize!(*size[new_long, new_short]).crop!(gravity, ncols, nrows, true)
+
+      check_destroyed
+      # A subclass can override initialize_copy for its own state.
+      Image.instance_method(:initialize_copy).bind_call(self, part)
+    ensure
+      part&.destroy!
+    end
   end # class Magick::Image
 
   class ImageList
