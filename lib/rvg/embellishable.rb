@@ -184,6 +184,33 @@ module Magick
         [tx, ty]
       end
 
+      # Whether the scaled image is much larger than both the image and the
+      # viewport. ImageMagick 7.1.2-38 and 6.9.13-63 refuse to scale an image to
+      # more than 64 megapixels, unless the canvas is larger.
+      def too_large_to_scale?(scale)
+        pixels = @image.columns * @image.rows
+        pixels * scale * scale > (10 * [pixels, @width * @height].max).clamp(1024 * 1024, 64 * 1024 * 1024)
+      end
+
+      # Image#excerpt gives garbage for a masked image on ImageMagick 7, and the
+      # settings make the resize filters read farther than the margin.
+      def drawable_from_part?
+        @image.mask.nil? && %w[filter:blur filter:lobes filter:sigma filter:support].none? { |name| @image.artifact(name) }
+      end
+
+      # Composite only the part of the image that shows in the viewport, with 4
+      # more pixels on each side for the resize filter.
+      def composite_visible_part(gc, scale)
+        tx, ty = align_to_viewport(scale)
+        left = [(-tx / scale).floor - 4, 0].max
+        top = [(-ty / scale).floor - 4, 0].max
+        right = [((@width - tx) / scale).ceil + 4, @image.columns].min
+        bottom = [((@height - ty) / scale).ceil + 4, @image.rows].min
+
+        part = @image.excerpt(left, top, right - left, bottom - top)
+        gc.composite(@x + tx + (left * scale), @y + ty + (top * scale), part.columns * scale, part.rows * scale, part)
+      end
+
       def add_composite_primitive(gc)
         if @align == 'none'
           # Let RMagick do the scaling
@@ -203,6 +230,10 @@ module Magick
 
           gc.clip_path(name)
           scale = [@width / @image.columns, @height / @image.rows].max || 1.0
+          # ImageMagick scales the whole image before it clips it, which could
+          # take gigabytes for a long and thin image.
+          return composite_visible_part(gc, scale) if too_large_to_scale?(scale) && drawable_from_part?
+
           width = @image.columns
           height = @image.rows
         end
@@ -225,6 +256,8 @@ module Magick
       def initialize(image, width = nil, height = nil, x = 0, y = 0)
         super()             # run module initializers
         @image = image.copy # use a copy of the image in case app. re-uses the argument
+        # Drawing ignores this mask, but Image#excerpt gives garbage with it on ImageMagick 7.
+        @image.delete_compose_mask
         @x, @y, @width, @height = Magick::RVG.convert_to_float(x, y, width || @image.columns, height || @image.rows)
         raise ArgumentError, 'width, height must be >= 0' if @width < 0 || @height < 0
 
