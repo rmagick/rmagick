@@ -12584,10 +12584,33 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
 
 
 /**
+ * Escape the characters that InterpretImageProperties() interprets, so that it returns the text
+ * as it is.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param text the text
+ * @param escaped the buffer for the escaped text, at least twice as long as the text and its NUL
+ */
+static void
+escape_property_text(const char *text, char *escaped)
+{
+    for (; *text != '\0'; text++)
+    {
+        if (*text == '\\' || *text == '%' || *text == '&' || *text == '@')
+        {
+            *escaped++ = '\\';
+        }
+        *escaped++ = *text;
+    }
+    *escaped = '\0';
+}
+
+
+/**
  * Produce an image that looks like a Polaroid instant picture. If the image has a "Caption"
- * property, the value is used as a caption. A caption whose first non-blank character is '@',
- * or that contains a %[fx:@...], %[hex:@...] or %[pixel:@...] escape, is rejected because
- * ImageMagick reads the file it names.
+ * property, the value is used as a caption. The caption is drawn as it is: a %[...] or %x escape
+ * in it is not replaced, and a caption that begins with '@' does not name a file to read.
  *
  * The following annotate attributes control the label rendering:
  * align, decorate, density, encoding, fill, font, font_family, font_stretch, font_style,
@@ -12608,7 +12631,6 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
  *   @yieldparam opt [Magick::Image::PolaroidOptions]
  *
  * @return [Magick::Image] a new image
- * @raise [ArgumentError] if the "Caption" property names a file with '@'
  */
 VALUE
 Image_polaroid(int argc, VALUE *argv, VALUE self)
@@ -12619,6 +12641,8 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     MagickDraw *draw;
     ExceptionInfo *exception;
     const char *caption;
+    char *escaped = NULL;
+    VALUE escaped_buf = 0;
 
     rm_check_readable(self);
 
@@ -12637,31 +12661,37 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     TypedData_Get_Struct(options, MagickDraw, &rm_draw_data_type, draw);
 
     image = rm_check_readable(self);
+    caption = rm_get_property(image, "Caption");
+    if (caption)
+    {
+        escaped = ALLOCV_N(char, escaped_buf, 2 * (strlen(caption) + 1));
+        escape_property_text(caption, escaped);
+    }
+
     clone = rm_clone_image(image, self);
     clone->background_color = draw->shadow_color;
     clone->border_color = draw->info->border_color;
+    // ImageMagick 6 does not take the caption as an argument, it reads the property.
+    if (caption)
+    {
+        rm_set_property(clone, "Caption", escaped);
+        ALLOCV_END(escaped_buf);
+    }
 
     exception = AcquireExceptionInfo();
 #if defined(IMAGEMAGICK_7)
-    caption = GetImageProperty(clone, "Caption", exception);
-#else
-    caption = GetImageProperty(clone, "Caption");
-#endif
-    if (caption && rm_has_file_reference(caption))
-    {
-        DestroyImage(clone);
-        DestroyExceptionInfo(exception);
-        rb_raise(rb_eArgError, "the Caption property must not name a file with '@'");
-    }
-
-#if defined(IMAGEMAGICK_7)
-    DECLARE_GVL_CALL(call, PolaroidImage, clone, draw->info, caption, angle, image->interpolate, exception);
+    DECLARE_GVL_CALL(call, PolaroidImage, clone, draw->info, rm_get_property(clone, "Caption"), angle, image->interpolate, exception);
     new_image = call.read(self).read(options).destroy(clone).release(exception).run<Image *>();
 #else
     DECLARE_GVL_CALL(call, PolaroidImage, clone, draw->info, angle, exception);
     new_image = call.read(self).read(options).destroy(clone).release(exception).run<Image *>();
 #endif
     DestroyImage(clone);
+    // Do this before a warning is written, since another thread can destroy the image then.
+    if (caption && new_image)
+    {
+        rm_set_property(new_image, "Caption", rm_get_property(image, "Caption"));
+    }
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
 
