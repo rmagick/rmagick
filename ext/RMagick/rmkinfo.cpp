@@ -128,7 +128,7 @@ rm_kernel_info_set(VALUE obj, KernelInfo *kernel)
  * - Calling it again on an initialized object replaces its kernel and destroys the old one.
  * - A kernel string whose first non-blank character is '@' is rejected: ImageMagick would read the
  *   kernel from the file it names. A string that contains a %[fx:@...], %[hex:@...] or
- *   %[pixel:@...] escape is rejected as well, by the same check as the other options that name files.
+ *   %[pixel:@...] escape is rejected as well, by the same check as Image#fx.
  *
  * @param kernel_string [String] kernel info string representation to be parsed
  * @return [Magick::KernelInfo] self

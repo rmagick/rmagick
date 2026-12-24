@@ -82,28 +82,34 @@ get_option(VALUE self, const char *key)
     value = GetImageOption(info, key);
     if (value)
     {
-        return rb_str_new2(value);
+        return rm_is_interpreted_option(key) ? rm_unescape_property_text(value) : rb_str_new2(value);
     }
     return Qnil;
 }
 
+
 /**
- * Raise ArgumentError if the option is one that ReadImage runs through
- * InterpretImageProperties() and the value would make it read the file it names.
+ * Set the specified option to this text.
  *
  * No Ruby usage (internal function)
  *
+ * @param info the Info struct
  * @param key the option key
- * @param value the value
+ * @param value the text
+ * @return what SetImageOption() returned
  */
-static void
-check_interpreted_option(const char *key, const char *value)
+static MagickBooleanType
+set_text_option(Info *info, const char *key, const char *value)
 {
-    if ((rm_strcasecmp(key, "caption") == 0 || rm_strcasecmp(key, "comment") == 0 || rm_strcasecmp(key, "label") == 0)
-        && rm_has_file_reference(value))
+    if (!rm_is_interpreted_option(key))
     {
-        rb_raise(rb_eArgError, "the %s option must not name a file with '@'", key);
+        return SetImageOption(info, key, value);
     }
+
+    VALUE escaped = rm_escape_property_text(value);
+    MagickBooleanType okay = SetImageOption(info, key, RSTRING_PTR(escaped));
+    RB_GC_GUARD(escaped);
+    return okay;
 }
 
 /**
@@ -130,11 +136,7 @@ set_option(VALUE self, const char *key, VALUE string)
     }
     else
     {
-        char *value;
-
-        value = StringValueCStr(string);
-        check_interpreted_option(key, value);
-        SetImageOption(info, key, value);
+        set_text_option(info, key, StringValueCStr(string));
     }
     return string;
 }
@@ -348,11 +350,9 @@ build_option_key(const char *format_p, size_t format_l, const char *key_p, size_
 VALUE
 Info_aref(int argc, VALUE *argv, VALUE self)
 {
-    Info *info;
     VALUE format = Qnil, key = Qnil;
     char *format_p, *key_p;
     size_t format_l, key_l;
-    const char *value;
     char fkey[MaxTextExtent];
 
     switch (argc)
@@ -380,14 +380,7 @@ Info_aref(int argc, VALUE *argv, VALUE self)
     RB_GC_GUARD(format);
     RB_GC_GUARD(key);
 
-    info = rm_info_get(self);
-    value = GetImageOption(info, fkey);
-    if (!value)
-    {
-        return Qnil;
-    }
-
-    return rb_str_new2(value);
+    return get_option(self, fkey);
 }
 
 
@@ -397,9 +390,8 @@ Info_aref(int argc, VALUE *argv, VALUE self)
  *
  * - Essentially the same function as {Info#define} but paired with {Info#[]}
  * - If the value is nil it is equivalent to {Info#undefine}.
- * - A value whose first non-blank character is '@', or that contains a %[fx:@...], %[hex:@...] or
- *   %[pixel:@...] escape, is rejected for the "caption", "comment" and "label" keys because
- *   ImageMagick reads the file it names.
+ * - The value of the "caption", "comment" and "label" keys is used as it is: a %[...] or %x escape
+ *   in it is not replaced.
  *
  * @overload []=(format, key, value)
  *   @param format [String] An image format name such as "ps" or "tiff".
@@ -411,7 +403,6 @@ Info_aref(int argc, VALUE *argv, VALUE self)
  *   @param value [Object] The value of the option, or nil to remove it.
  *
  * @return [Magick::Image::Info] self
- * @raise [ArgumentError] if the "caption", "comment" or "label" value names a file with '@'
  * @see #[]
  * @see #define
  * @see #undefine
@@ -466,9 +457,8 @@ Info_aset(int argc, VALUE *argv, VALUE self)
         /* Allow any argument that supports to_s */
         value = rb_String(value);
         value_p = StringValueCStr(value);
-        check_interpreted_option(ckey, value_p);
 
-        okay = SetImageOption(info, ckey, value_p);
+        okay = set_text_option(info, ckey, value_p);
         if (!okay)
         {
             rb_warn("`%s' not defined - SetImageOption failed.", ckey);
@@ -652,13 +642,11 @@ Info_caption(VALUE self)
 
 
 /**
- * Assigns a caption to an image. A caption whose first non-blank character is '@', or that
- * contains a %[fx:@...], %[hex:@...] or %[pixel:@...] escape, is rejected because ImageMagick
- * reads the file it names.
+ * Assigns a caption to an image. The caption is used as it is: a %[...] or %x escape in it is
+ * not replaced.
  *
  * @param caption [String] the caption
  * @return [String] the given value
- * @raise [ArgumentError] if the caption names a file with '@'
  */
 VALUE
 Info_caption_eq(VALUE self, VALUE caption)
@@ -740,13 +728,10 @@ VALUE Info_comment(VALUE self)
 }
 
 /**
- * Set the comment. A comment whose first non-blank character is '@', or that contains a
- * %[fx:@...], %[hex:@...] or %[pixel:@...] escape, is rejected because ImageMagick reads the
- * file it names.
+ * Set the comment. The comment is used as it is: a %[...] or %x escape in it is not replaced.
  *
  * @param string [String] the comment
  * @return [String] the given comment
- * @raise [ArgumentError] if the comment names a file with '@'
  */
 VALUE Info_comment_eq(VALUE self, VALUE string)
 {
@@ -1640,13 +1625,10 @@ VALUE Info_label(VALUE self)
 }
 
 /**
- * Set the label. A label whose first non-blank character is '@', or that contains a
- * %[fx:@...], %[hex:@...] or %[pixel:@...] escape, is rejected because ImageMagick reads the
- * file it names.
+ * Set the label. The label is used as it is: a %[...] or %x escape in it is not replaced.
  *
  * @param string [String] the label
  * @return [String] the given label
- * @raise [ArgumentError] if the label names a file with '@'
  */
 VALUE Info_label_eq(VALUE self, VALUE string)
 {

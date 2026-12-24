@@ -238,9 +238,8 @@
 
         <dd>
           The value of the option. <span class="arg">Value</span> can be any object that responds to <code>to_s</code>. Use <code>nil</code> to remove the
-          option, as <a href="#undefine">undefine</a> does. For the <code>"caption"</code>, <code>"comment"</code> and <code>"label"</code> keys, a value whose
-          first non-blank character is <code>@</code>, or that contains a <code>%[fx:@...]</code>, <code>%[hex:@...]</code> or <code>%[pixel:@...]</code>
-          escape, raises <code>ArgumentError</code>, because ImageMagick would read the file it names.
+          option, as <a href="#undefine">undefine</a> does. The value of the <code>"caption"</code>, <code>"comment"</code> and <code>"label"</code> keys is
+          used as it is: a <code>%[...]</code> or <code>%x</code> escape in it is not replaced.
         </dd>
       </dl>
 
@@ -528,8 +527,7 @@ p img.first['caption'] #=&gt; "a new caption"
       <h4>Arguments</h4>
 
       <p>
-        A string. A caption whose first non-blank character is <code>@</code>, or that contains a <code>%[fx:@...]</code>, <code>%[hex:@...]</code> or
-        <code>%[pixel:@...]</code> escape, raises <code>ArgumentError</code>, because ImageMagick would read the file it names.
+        A string. The caption is used as it is: a <code>%[...]</code> or <code>%x</code> escape in it is not replaced.
       </p>
     </div>
 
@@ -564,15 +562,14 @@ p img.first['caption'] #=&gt; "a new caption"
 
       <h4>Arguments</h4>
 
-      <p class="imquote">
-        You can include the image filename, type, width, height, or other image attribute by embedding special format characters listed under the
-        <a href="draw.html#annotate">annotate</a> method.
-      </p>
-
       <p>
-        A comment whose first non-blank character is <code>@</code>, or that contains a <code>%[fx:@...]</code>, <code>%[hex:@...]</code> or
-        <code>%[pixel:@...]</code> escape, raises <code>ArgumentError</code>, because ImageMagick would read the file it names.
+        A string. The comment is used as it is: a <code>%[...]</code> or <code>%x</code> escape in it is not replaced. To include the image filename, width,
+        height, or other image attribute, set the property after the image is read:
       </p>
+      <pre class="language-ruby">
+img = Magick::Image.read("photo.jpg").first
+img['comment'] = "#{img.filename} #{img.columns}x#{img.rows}"
+</pre>
     </div>
 
     <div class="sig">
@@ -1045,14 +1042,10 @@ p img.first['caption'] #=&gt; "a new caption"
       <p>
         <span class="imquote"
           >Use this option to assign a specific label to the image, when writing to an image format that supports labels, such as TIFF, PNG, MIFF, or
-          PostScript. You can include the image filename, type, width, height, or other image attribute by embedding special format characters.</span
+          PostScript.</span
         >
-        See <a href="draw.html#annotate">annotate</a> for details.
-      </p>
-
-      <p>
-        A label whose first non-blank character is <code>@</code>, or that contains a <code>%[fx:@...]</code>, <code>%[hex:@...]</code> or
-        <code>%[pixel:@...]</code> escape, raises <code>ArgumentError</code>, because ImageMagick would read the file it names.
+        The label is used as it is: a <code>%[...]</code> or <code>%x</code> escape in it is not replaced. See <a href="#comment">comment</a> for how to
+        include an image attribute.
       </p>
     </div>
 

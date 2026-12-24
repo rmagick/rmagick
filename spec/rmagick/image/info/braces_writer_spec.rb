@@ -37,35 +37,43 @@ RSpec.describe Magick::Image::Info, '#[]=' do
     expect(infos.map { |info| info['tiff:rows-per-strip'] }).to eq(['8'] * 10)
   end
 
-  # Regression: see the matching examples in caption_spec.rb, comment_spec.rb
-  # and label_spec.rb. ImageMagick matches option keys case-insensitively, so
-  # these keys reach the same options as Info#caption=, #comment= and #label=.
-  it "rejects a caption, comment or label that begins with '@'" do
-    info = described_class.new
-
+  # ImageMagick matches option keys case-insensitively, so these keys reach the same options as
+  # Info#caption=, #comment= and #label=.
+  it 'gives the image the caption, comment or label as it is' do
     %w[caption Comment LABEL].each do |key|
-      expect { info[key] = '@/etc/passwd' }.to raise_error(ArgumentError)
-      expect { info[key] = '  @/etc/passwd' }.to raise_error(ArgumentError)
-      expect(info[key]).to be(nil)
+      text = "%[fx:1+1] %d \\n &lt; @#{__FILE__}"
+      image = Magick::Image.read(FILES[0]) do |options|
+        options[key] = text
+        expect(options[key]).to eq(text)
+      end.first
+
+      expect(image[key]).to eq(text)
     end
   end
 
-  it "rejects a caption, comment or label with an fx escape that begins with '@'" do
-    info = described_class.new
+  it 'gives the artifacts the caption, comment or label as it is' do
+    blob = Magick::ImageList.new(FILES[0], FILES[1]).to_blob { |options| options.format = 'MIFF' }
 
-    %w[caption Comment LABEL].each do |key|
-      expect { info[key] = '%[fx:@/etc/passwd]' }.to raise_error(ArgumentError)
-      expect(info[key]).to be(nil)
+    %w[caption comment label].each do |key|
+      images = Magick::Image.from_blob(blob) { |options| options[key] = "100% \\ R&D\n" }
+
+      expect(images.length).to eq(2)
+      expect(images.map { |image| image.artifact(key) }).to all(eq("100% \\ R&D\n"))
     end
+    expect(Magick::Image.new(1, 1) { |options| options['comment'] = '100% off' }.artifact('comment')).to eq('100% off')
   end
 
-  it "accepts '@' for other keys" do
+  it 'keeps the backslashes of other keys' do
     info = described_class.new
+    info['tiff'] = '@100%\\n'
+    blob = Magick::Image.new(1, 1).to_blob do |options|
+      options.format = 'INFO'
+      options['format'] = '%[option:tiff]'
+      options['tiff'] = '@100%\\n'
+    end
 
-    expect { info['tiff'] = '@xxx' }.not_to raise_error
-    expect(info['tiff']).to eq('@xxx')
-    expect { info['comment'] = 'user@example.com' }.not_to raise_error
-    expect(info['comment']).to eq('user@example.com')
+    expect(info['tiff']).to eq('@100%\\n')
+    expect(blob).to eq('@100%\\n')
   end
 
   it "keeps the format when converting the key replaces the format" do

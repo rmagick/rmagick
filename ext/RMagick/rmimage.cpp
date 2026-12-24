@@ -2737,7 +2737,7 @@ Image_capture(int argc, VALUE *argv, VALUE self ATTRIBUTE_UNUSED)
 
     rm_ensure_result(new_image);
 
-    rm_set_user_artifact(new_image, image_info);
+    rm_set_option_artifacts(new_image, image_info);
     image_obj = rm_image_wrap(new_image);
     rm_sync_image_options(new_image, image_info, image_obj);
     rm_image_set(image_obj, new_image);
@@ -8526,7 +8526,7 @@ Image_from_blob(VALUE klass ATTRIBUTE_UNUSED, VALUE blob_arg)
     DestroyExceptionInfo(exception);
 
     rm_ensure_result(images);
-    rm_set_user_artifact(images, info);
+    rm_set_option_artifacts(images, info);
 
     RB_GC_GUARD(info_obj);
     RB_GC_GUARD(blob_arg);
@@ -11471,7 +11471,7 @@ Image_initialize(int argc, VALUE *argv, VALUE self)
         rb_raise(rb_eNoMemError, "not enough memory to continue");
     }
 
-    rm_set_user_artifact(image, info);
+    rm_set_option_artifacts(image, info);
 
     // NOW store a real image in the image object.
     replace_image(self, image);
@@ -12615,30 +12615,6 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
 
 
 /**
- * Escape the characters that InterpretImageProperties() interprets, so that it returns the text
- * as it is.
- *
- * No Ruby usage (internal function)
- *
- * @param text the text
- * @param escaped the buffer for the escaped text, at least twice as long as the text and its NUL
- */
-static void
-escape_property_text(const char *text, char *escaped)
-{
-    for (; *text != '\0'; text++)
-    {
-        if (*text == '\\' || *text == '%' || *text == '&' || *text == '@')
-        {
-            *escaped++ = '\\';
-        }
-        *escaped++ = *text;
-    }
-    *escaped = '\0';
-}
-
-
-/**
  * Produce an image that looks like a Polaroid instant picture. If the image has a "Caption"
  * property, the value is used as a caption. The caption is drawn as it is: a %[...] or %x escape
  * in it is not replaced, and a caption that begins with '@' does not name a file to read.
@@ -12672,8 +12648,7 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     MagickDraw *draw;
     ExceptionInfo *exception;
     const char *caption;
-    char *escaped = NULL;
-    VALUE escaped_buf = 0;
+    VALUE escaped = Qnil;
 
     rm_check_readable(self);
 
@@ -12695,8 +12670,7 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     caption = rm_get_property(image, "Caption");
     if (caption)
     {
-        escaped = ALLOCV_N(char, escaped_buf, 2 * (strlen(caption) + 1));
-        escape_property_text(caption, escaped);
+        escaped = rm_escape_property_text(caption);
     }
 
     clone = rm_clone_image(image, self);
@@ -12705,8 +12679,8 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     // ImageMagick 6 does not take the caption as an argument, it reads the property.
     if (caption)
     {
-        rm_set_property(clone, "Caption", escaped);
-        ALLOCV_END(escaped_buf);
+        rm_set_property(clone, "Caption", RSTRING_PTR(escaped));
+        RB_GC_GUARD(escaped);
     }
 
     exception = AcquireExceptionInfo();
@@ -13587,7 +13561,7 @@ rd_image(VALUE klass ATTRIBUTE_UNUSED, VALUE file, gvl_function_t fp)
 
     rm_ensure_result(images);
 
-    rm_set_user_artifact(images, info);
+    rm_set_option_artifacts(images, info);
 
     RB_GC_GUARD(info_obj);
 
@@ -13737,7 +13711,7 @@ Image_read_inline(VALUE self ATTRIBUTE_UNUSED, VALUE content)
     DestroyExceptionInfo(exception);
 
     rm_ensure_result(images);
-    rm_set_user_artifact(images, info);
+    rm_set_option_artifacts(images, info);
 
     RB_GC_GUARD(info_obj);
     RB_GC_GUARD(content);

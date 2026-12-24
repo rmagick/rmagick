@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tempfile'
+
 RSpec.describe Magick::ImageList::Montage, '#title=' do
   it 'works' do
     montage = described_class.new
@@ -7,60 +9,40 @@ RSpec.describe Magick::ImageList::Montage, '#title=' do
     expect { montage.title = 'sample' }.not_to raise_error
   end
 
-  # Regression: MontageImages runs the title through InterpretImageProperties,
-  # which reads a string whose first non-blank character is '@' from the file it
-  # names. A title of "@/etc/passwd" therefore had that file rasterized into the
-  # montage. RMagick cannot draw such a title as written the way Draw#annotate
-  # does in #1837, because both ImageMagick 6 and 7 interpret the title inside
-  # MontageImages rather than taking already interpreted text.
-  it "rejects a title that begins with '@'" do
-    ['@/etc/passwd', '  @/etc/passwd', "\t@/etc/passwd", '@username'].each do |title|
-      montage = described_class.new
+  # Regression: ImageMagick replaced the escapes and never returned for '%[fx:while(1,1)]'.
+  it 'draws the title as it is' do
+    image_list = Magick::ImageList.new
+    image_list.new_image(200, 40)
+    montage = lambda do |title|
+      image_list.montage do |options|
+        options.geometry = '200x40+2+2'
+        options.title = title
+      end.first
+    end
+    metrics = Magick::Draw.new.tap { |draw| draw.pointsize = 24 }.get_type_metrics(image_list, 'M')
 
-      expect { montage.title = title }.to raise_error(ArgumentError)
+    ['title', '%[fx:1+1]', '%f', 'a\\nb', '&lt;', '%[fx:while(1,1)]'].each do |title|
+      expected = montage.call('')
+      Magick::Draw.new.annotate(expected, expected.columns, metrics.ascent - metrics.descent, 0, 6, title) do |options|
+        options.gravity = Magick::CenterGravity
+        options.pointsize = 24
+      end
+
+      expect(montage.call(title).signature).to eq(expected.signature)
     end
   end
 
-  it "rejects a title that begins with '@' from the ImageList#montage block" do
-    image_list = Magick::ImageList.new
-    image_list.new_image(20, 20)
+  it 'does not read the file that the title names' do
+    image_list = Magick::ImageList.new(IMAGES_DIR + '/Button_0.gif')
+    montage = ->(title) { image_list.montage { |options| options.title = title }.first.signature }
 
-    expect { image_list.montage { |options| options.title = '@/etc/passwd' } }.to raise_error(ArgumentError)
-  end
+    Tempfile.create('title') do |file|
+      file.write('text')
+      file.close
 
-  it "accepts a title with '@' elsewhere" do
-    image_list = Magick::ImageList.new
-    image_list.new_image(20, 20)
-
-    expect { image_list.montage { |options| options.title = 'user@example.com' } }.not_to raise_error
-  end
-
-  # Regression: InterpretImageProperties also evaluates %[fx:...], %[hex:...]
-  # and %[pixel:...] escapes, and ImageMagick 7 reads an fx expression that
-  # begins with '@' from the file it names, including one in a %[...] nested in
-  # another fx expression. A title of "%[fx:@/path]" therefore walked past the
-  # check above.
-  it "rejects a title with an fx, hex or pixel escape that begins with '@'" do
-    [
-      '%[fx:@/etc/passwd]',
-      '%[FX:@/etc/passwd]',
-      '%[hex:@/etc/passwd]',
-      '%[pixel:@/etc/passwd]',
-      'x %[fx:1+%[fx:@/etc/passwd]]',
-      '%[fx:100%%[fx:@/etc/passwd]]'
-    ].each do |title|
-      montage = described_class.new
-
-      expect { montage.title = title }.to raise_error(ArgumentError)
-    end
-  end
-
-  it "accepts a title with an fx escape that does not read a file" do
-    ['%[fx:1+1]', '%[fx:w/2]', 'user@example.com %[fx:1+1]'].each do |title|
-      image_list = Magick::ImageList.new
-      image_list.new_image(20, 20)
-
-      expect { image_list.montage { |options| options.title = title } }.not_to raise_error
+      ["@#{file.path}", "  @#{file.path}"].each do |title|
+        expect(montage.call(title)).not_to eq(montage.call('text'))
+      end
     end
   end
 end
