@@ -18375,7 +18375,7 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
     if (!flip_image)
     {
         DestroyExceptionInfo(exception);
-        rm_ensure_result(NULL);
+        rm_ensure_result(flip_image);
     }
 
 
@@ -18390,7 +18390,7 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
     if (!reflection)
     {
         DestroyExceptionInfo(exception);
-        rm_ensure_result(NULL);
+        rm_ensure_result(reflection);
     }
 
 

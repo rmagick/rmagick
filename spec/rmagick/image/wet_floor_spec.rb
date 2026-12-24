@@ -16,7 +16,7 @@ RSpec.describe Magick::Image, '#wet_floor' do
     expect { image.wet_floor(0.5, 10, 0.5) }.to raise_error(ArgumentError)
   end
 
-  # Regression: FlipImage returns no image for a pinged image, and no exception. This call crashed.
+  # Regression: FlipImage returns no image for most of the pinged images, and no exception. This call crashed.
   it 'raises an error for a pinged image' do
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'color.png')
