@@ -4182,7 +4182,7 @@ img.artifact('distort:viewport') #=&gt; nil
       <h3 id="deskew">deskew</h3>
 
       <p>
-        <span class="arg">img</span>.deskew(<span class="arg">threshold</span>=0.40, <span class="arg">auto_crop_width</span>=nil) -&gt;
+        <span class="arg">img</span>.deskew(<span class="arg">threshold</span>=0.40 [, <span class="arg">auto_crop_width</span>]) -&gt;
         <em>image</em>
       </p>
     </div>
@@ -4202,7 +4202,7 @@ img.artifact('distort:viewport') #=&gt; nil
         <dt>auto_crop_width</dt>
 
         <dd>
-          Specify a value for this argument to cause the deskewed image to be auto-cropped. A number is the pixel width of the border whose average color is used as the background (e.g. 40). With <code>true</code>, the image's background color is used. With <code>false</code> or <code>nil</code>, the image is not cropped.
+          Specify a value for this argument to cause the deskewed image to be auto-cropped. A number is the pixel width of the border whose average color is used as the background (e.g. 40). With <code>true</code>, the image's background color is used. With <code>false</code> or <code>nil</code>, the image is not cropped. Without this argument, the image is cropped only if its "deskew:auto-crop" artifact is "true", "yes", "on" or "1".
         </dd>
       </dl>
 

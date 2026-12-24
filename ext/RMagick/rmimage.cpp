@@ -100,7 +100,6 @@ DEFINE_GVL_STUB3(ChopImage, const Image *, const RectangleInfo *, ExceptionInfo 
 DEFINE_GVL_STUB3(ColorMatrixImage, const Image *, const KernelInfo *, ExceptionInfo *);
 DEFINE_GVL_STUB3(CropImage, const Image *, const RectangleInfo *, ExceptionInfo *);
 DEFINE_GVL_STUB3(DecipherImage, Image *, const char *, ExceptionInfo *);
-DEFINE_GVL_STUB3(DeskewImage, const Image *, const double, ExceptionInfo *);
 DEFINE_GVL_STUB2(DespeckleImage, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB6(DistortImage, const Image *, DistortMethod, const size_t, const double *, MagickBooleanType, ExceptionInfo *);
 DEFINE_GVL_STUB3(EdgeImage, const Image *, const double, ExceptionInfo *);
@@ -411,6 +410,32 @@ restore_compose_args(Image *result, Image *image)
     {
         DestroyImage(result);
         rb_raise(rb_eNoMemError, "not enough memory to continue");
+    }
+}
+
+
+/**
+ * Give a result the artifact of the image that a method was called on, or none, instead of the one
+ * set for the call. It does not raise, so that the caller can check the exception info after it.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param result the result image
+ * @param image the image that the method was called on
+ * @param key the name of the artifact
+ */
+static void
+restore_artifact(Image *result, Image *image, const char *key)
+{
+    const char *value = GetImageArtifact(image, key);
+
+    if (value)
+    {
+        (void) SetImageArtifact(result, key, value);
+    }
+    else
+    {
+        (void) DeleteImageArtifact(result, key);
     }
 }
 
@@ -6333,8 +6358,7 @@ Image_depth(VALUE self)
 
 /**
  * Set the background color of an image to the average color of its border.
- * DeskewImage does this itself only for a width of 1, since it reads
- * "deskew:auto-crop" as a boolean.
+ * DeskewImage does this only when it crops the image itself.
  *
  * No Ruby usage (internal function)
  *
@@ -6393,10 +6417,7 @@ set_border_background_color(Image *image, unsigned long width, ExceptionInfo *ex
     image->background_color.green = ClampToQuantum(QuantumRange * green / count);
     image->background_color.blue = ClampToQuantum(QuantumRange * blue / count);
 #if defined(IMAGEMAGICK_7)
-    if ((GetPixelAlphaTraits(image) & UpdatePixelTrait) != 0)
-    {
-        image->background_color.alpha = ClampToQuantum(QuantumRange * alpha / count);
-    }
+    image->background_color.alpha = ClampToQuantum(QuantumRange * alpha / count);
 #else
     image->background_color.opacity = ClampToQuantum(QuantumRange * alpha / count);
 #endif
@@ -6404,16 +6425,81 @@ set_border_background_color(Image *image, unsigned long width, ExceptionInfo *ex
 
 
 /**
+ * Straighten an image, and crop it to its contents if auto_crop is true. DeskewImage can crop too,
+ * but it takes the box, which is relative to the pixels, as one relative to the page.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image, with "deskew:auto-crop" set to "false"
+ * @param threshold the threshold
+ * @param auto_crop whether to crop the image
+ * @param width the width in pixels of the border to take the background color from, or 0
+ * @param exception the exception info
+ * @return a new image, or NULL
+ */
+static Image *
+deskew_image(Image *image, const double threshold, const bool auto_crop, const unsigned long width,
+             ExceptionInfo *exception)
+{
+    Image *deskewed, *median, *cropped = NULL;
+
+    if (width > 0)
+    {
+        set_border_background_color(image, width, exception);
+        if (exception->severity >= ErrorException)
+        {
+            return NULL;
+        }
+    }
+
+    deskewed = DeskewImage(image, threshold, exception);
+    if (!auto_crop || !deskewed)
+    {
+        return deskewed;
+    }
+
+    median = StatisticImage(deskewed, MedianStatistic, 3, 3, exception);
+    if (median)
+    {
+        RectangleInfo box = GetImageBoundingBox(median, exception);
+        DestroyImage(median);
+
+        if (box.width == 0 || box.height == 0 ||
+                box.x >= (ssize_t)deskewed->columns || box.y >= (ssize_t)deskewed->rows)
+        {
+            // There is no content. CropImage returns a transparent pixel for a box out of the image.
+            deskewed->page.x = deskewed->page.y = 0;
+            box.x = (ssize_t)deskewed->columns + 1;
+        }
+        box.x += deskewed->page.x;
+        box.y += deskewed->page.y;
+        cropped = CropImage(deskewed, &box, exception);
+    }
+    DestroyImage(deskewed);
+
+    return cropped;
+}
+
+DEFINE_GVL_STUB5(deskew_image, Image *, const double, const bool, const unsigned long, ExceptionInfo *);
+
+
+/**
  * Straightens an image. A threshold of 40% works for most images.
  *
- * @overload deskew(threshold = 0.40, auto_crop_width = nil)
+ * @overload deskew(threshold = 0.40)
+ *   The image is auto-cropped only if its "deskew:auto-crop" artifact is "true", "yes", "on" or "1".
+ *   @param threshold [Numeric, String] A percentage of QuantumRange. Either a Float between 0 and 1.0,
+ *     inclusive, or a string in the form "NN%" where NN is between 0 and 100.
+ *
+ * @overload deskew(threshold, auto_crop_width)
  *   @param threshold [Numeric, String] A percentage of QuantumRange. Either a Float between 0 and 1.0,
  *     inclusive, or a string in the form "NN%" where NN is between 0 and 100.
  *   @param auto_crop_width [Numeric, Boolean, nil] Specify a value for this argument to cause the deskewed
  *     image to be auto-cropped. A number is the pixel width of the border whose average color is used as
  *     the background (e.g. 40). With true, the image's background color is used. With false or nil, the
  *     image is not cropped.
- *   @return [Magick::Image] a new image
+ *
+ * @return [Magick::Image] a new image
  */
 VALUE
 Image_deskew(int argc, VALUE *argv, VALUE self)
@@ -6422,6 +6508,7 @@ Image_deskew(int argc, VALUE *argv, VALUE self)
     double threshold = 40.0 * QuantumRange / 100.0;
     bool auto_crop = false;
     unsigned long width = 0;
+    const char *artifact;
     ExceptionInfo *exception;
 
     image = rm_check_readable(self);
@@ -6448,25 +6535,31 @@ Image_deskew(int argc, VALUE *argv, VALUE self)
     }
 
     image = rm_check_readable(self);
+    artifact = GetImageArtifact(image, "deskew:auto-crop");
+    if (argc < 2 && IsStringTrue(artifact))
+    {
+        auto_crop = true;
+        // "1" is also the width of the border in DeskewImage.
+        width = strcmp(artifact, "1") == 0 ? 1 : 0;
+    }
+
     exception = AcquireExceptionInfo();
     clone = shallow_clone(image, exception);
-    if (auto_crop)
+    // Deleting it is not enough, since the options that the image was created with can have it too.
+    if (!SetImageArtifact(clone, "deskew:auto-crop", "false"))
     {
-        if (!SetImageArtifact(clone, "deskew:auto-crop", "true"))
-        {
-            DestroyImage(clone);
-            DestroyExceptionInfo(exception);
-            rb_raise(rb_eNoMemError, "not enough memory to continue");
-        }
-        if (width > 0)
-        {
-            set_border_background_color(clone, width, exception);
-            rm_check_exception(exception, clone, DestroyOnError);
-        }
+        DestroyImage(clone);
+        DestroyExceptionInfo(exception);
+        rb_raise(rb_eNoMemError, "not enough memory to continue");
     }
-    DECLARE_GVL_CALL(call, DeskewImage, clone, threshold, exception);
+    DECLARE_GVL_CALL(call, deskew_image, clone, threshold, auto_crop, width, exception);
     new_image = call.read(self).destroy(clone).release(exception).run<Image *>();
     DestroyImage(clone);
+    // Do this before a warning is written, since another thread can destroy the image then.
+    if (new_image)
+    {
+        restore_artifact(new_image, image, "deskew:auto-crop");
+    }
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
 
@@ -14115,31 +14208,6 @@ image_with_filter_blur(Image* image, VALUE self, double blur)
     }
     return clone;
 }
-
-
-/**
- * Give the result of a resize or resample the "filter:blur" artifact of the original image, or
- * none, instead of the one image_with_filter_blur() set on the image it was made from.
- *
- * No Ruby usage (internal function)
- *
- * @param result the result image
- * @param image the original image
- */
-static void
-restore_filter_blur(Image* result, Image* image)
-{
-    const char *artifact = GetImageArtifact(image, "filter:blur");
-
-    if (artifact)
-    {
-        (void) SetImageArtifact(result, "filter:blur", artifact);
-    }
-    else
-    {
-        (void) DeleteImageArtifact(result, "filter:blur");
-    }
-}
 #endif
 
 
@@ -14241,7 +14309,7 @@ resample(int bang, int argc, VALUE *argv, VALUE self)
     {
         if (new_image)
         {
-            restore_filter_blur(new_image, image);
+            restore_artifact(new_image, image, "filter:blur");
         }
         DestroyImage(source);
     }
@@ -14399,7 +14467,7 @@ resize(int bang, int argc, VALUE *argv, VALUE self)
     {
         if (new_image)
         {
-            restore_filter_blur(new_image, image);
+            restore_artifact(new_image, image, "filter:blur");
         }
         DestroyImage(source);
     }
