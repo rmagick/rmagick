@@ -12387,6 +12387,8 @@ Image_palette_q(VALUE self)
 /**
  * Returns all the properties of an image or image sequence except for the pixels.
  *
+ * The colors of the colormap of a TGA or XWD file are not read. They are placeholder grays.
+ *
  * @param file_arg [File, String] the file containing image data or file name
  * @yield [info]
  * @yieldparam info [Magick::Image::Info]
@@ -12496,8 +12498,7 @@ Image_pixel_color(int argc, VALUE *argv, VALUE self)
         old_color = *old_pixel;
         indexes = const_cast<IndexPacket *>(GetCacheViewVirtualIndexQueue(view));
         // Some readers, such as that of TGA, keep an index that the colormap does
-        // not have, and a pinged image can have no colormap. Use the color of the
-        // pixel then.
+        // not have. Use the color of the pixel then.
         if (image->storage_class == PseudoClass && image->colormap && indexes && *indexes >= 0 && *indexes < image->colors)
         {
             old_color = image->colormap[(unsigned long)*indexes];
@@ -13436,9 +13437,11 @@ typedef GVL_STRUCT_TYPE(PingImage) GVL_STRUCT_TYPE(rd_image);
  * No Ruby usage (internal function)
  *
  * Notes:
- *   - The TGA and XWD readers set the number of colors, but return before they read the colormap.
+ *   - The TGA and XWD readers set the number of colors, but do not store the colormap.
  *   - Some readers of ImageMagick 6 change the storage class after they open the pixel cache, so
  *     the cache has no indexes.
+ *   - A reader of ImageMagick 6 can leave an error in the image that a ping ignores. So the
+ *     exception of the image is only checked after a failure.
  *
  * @param images the images that ImageMagick returned, or NULL
  */
@@ -13455,8 +13458,10 @@ complete_pinged_images(Image *images)
             rm_check_exception(exception, images, DestroyOnError);
             DestroyExceptionInfo(exception);
 #else
-            AcquireImageColormap(image, image->colors);
-            rm_check_image_exception(images, DestroyOnError);
+            if (!AcquireImageColormap(image, image->colors))
+            {
+                rm_check_image_exception(images, DestroyOnError);
+            }
 #endif
 
             // The real colors are unknown. These 8-bit grays give the depth that most of the files have.
@@ -13468,9 +13473,8 @@ complete_pinged_images(Image *images)
         }
 
 #if !defined(IMAGEMAGICK_7)
-        if (GetImagePixelCacheType(image) == PingCache)
+        if (GetImagePixelCacheType(image) == PingCache && !SetImageStorageClass(image, image->storage_class))
         {
-            SetImageStorageClass(image, image->storage_class);
             rm_check_image_exception(images, DestroyOnError);
         }
 #endif
