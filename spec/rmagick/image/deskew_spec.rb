@@ -51,10 +51,13 @@ RSpec.describe Magick::Image, '#deskew' do
 
   it 'keeps the whole content when it auto-crops' do
     image = skewed_image('white', 'black')
-    expect(dark_pixels(image.deskew(0.40, true))).to eq(dark_pixels(image.deskew(0.40)))
-
-    image.page = Magick::Rectangle.new(300, 300, 40, 50)
-    expect(dark_pixels(image.deskew(0.40, 10))).to eq(dark_pixels(image.deskew(0.40)))
+    [image.page, Magick::Rectangle.new(300, 300, 40, 50)].each do |page|
+      image.page = page
+      plain = image.deskew(0.40)
+      cropped = image.deskew(0.40, true)
+      expect(dark_pixels(cropped)).to eq(dark_pixels(plain))
+      expect(cropped).to eq(plain.crop(cropped.page.x, cropped.page.y, cropped.columns, cropped.rows))
+    end
   end
 
   it 'keeps the deskew:auto-crop artifact as it was in the image' do
@@ -68,9 +71,31 @@ RSpec.describe Magick::Image, '#deskew' do
     expect(result).to eq(cropped)
   end
 
+  it 'uses the deskew:auto-crop option that the image was created with' do
+    options = proc { |info| info.define('deskew', 'auto-crop', 'true') }
+    image = described_class.new(200, 200, &options).composite(skewed_image('white', 'black'), 0, 0, Magick::CopyCompositeOp)
+    result = image.deskew(0.40)
+    expect(result.columns).to be < image.columns
+    expect(dark_pixels(result)).to eq(dark_pixels(skewed_image('white', 'black').deskew(0.40)))
+
+    image.define('deskew:auto-crop', 'false')
+    expect(image.deskew(0.40).columns).to be > image.columns
+  end
+
+  it 'returns a transparent pixel when it auto-crops an image without content' do
+    image = described_class.new(50, 50)
+    [nil, 'north'].each do |edges|
+      image.define('trim:edges', edges)
+      result = image.deskew(0.40, true)
+      expect([result.columns, result.rows]).to eq([1, 1])
+      expect(result.pixel_color(0, 0).alpha).to eq(0)
+    end
+  end
+
   it 'does not auto-crop when auto_crop_width is false or nil' do
     image = skewed_image('white', 'black')
     plain = image.deskew(0.40)
+    image.define('deskew:auto-crop', 'true')
 
     [false, nil].each do |auto_crop_width|
       result = image.deskew(0.40, auto_crop_width)
