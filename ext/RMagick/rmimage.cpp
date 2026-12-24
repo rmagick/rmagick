@@ -54,6 +54,7 @@ static void own_pixel_cache(Image *);
 #if defined(IMAGEMAGICK_7)
 static void set_pixel_mask(VALUE, PixelMask, VALUE, const Image *, Image *);
 #endif
+static void delete_fx_properties(Image *);
 static VALUE array_from_images(Image *);
 static VALUE array_from_synced_images(Image *, Info *);
 static VALUE file_arg_rescue(VALUE, VALUE ATTRIBUTE_UNUSED) ATTRIBUTE_NORETURN;
@@ -10428,7 +10429,10 @@ Image__load(VALUE klass ATTRIBUTE_UNUSED, VALUE str)
 
     RB_GC_GUARD(str);
 
-    return rm_image_new(rm_first_image(image));
+    image = rm_first_image(image);
+    delete_fx_properties(image);
+
+    return rm_image_new(image);
 }
 
 
@@ -10599,7 +10603,9 @@ Image_marshal_load(VALUE self, VALUE ary)
     DestroyExceptionInfo(exception);
     rm_ensure_result(new_image);
 
-    replace_image(self, rm_first_image(new_image));
+    new_image = rm_first_image(new_image);
+    delete_fx_properties(new_image);
+    replace_image(self, new_image);
 
     RB_GC_GUARD(filename);
     RB_GC_GUARD(blob);
@@ -13857,6 +13863,37 @@ Image_read_inline(VALUE self ATTRIBUTE_UNUSED, VALUE content)
 
 
 /**
+ * Delete the properties whose names begin with "fx:" from images that were read from a file.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param images the images
+ */
+static void
+delete_fx_properties(Image *images ATTRIBUTE_UNUSED)
+{
+#if !defined(IMAGEMAGICK_7)
+    // ImageMagick 6 evaluates such a name every time the property is read, even if the image
+    // has a value for it. The PNG and MIFF encoders read all the properties, so a name such as
+    // "fx:while(1,1)" in an image file would keep them busy for good.
+    for (Image *image = images; image; image = GetNextImageInList(image))
+    {
+        const char *property;
+
+        ResetImagePropertyIterator(image);
+        while ((property = GetNextImageProperty(image)))
+        {
+            if (LocaleNCompare(property, "fx:", 3) == 0)
+            {
+                DeleteImageProperty(image, property);
+            }
+        }
+    }
+#endif
+}
+
+
+/**
  * Convert a list of images to an array of Image objects.
  *
  * No Ruby usage (internal function)
@@ -13910,6 +13947,8 @@ array_from_synced_images(Image *images, Info *info)
 {
     VALUE image_ary;
     int state = 0;
+
+    delete_fx_properties(images);
 
     image_ary = rb_ary_new();
     for (Image *image = images; image; image = GetNextImageInList(image))
@@ -15077,6 +15116,9 @@ get_stored_property(const Image *image, const char *property)
  * the image. The block arguments are the property name and its value. If there is no block,
  * properties returns a hash with one element for each property. The hash key is the property name
  * and the associated value is the property value.
+ *
+ * ImageMagick 6 evaluates a property name that begins with "fx:" as an expression, so RMagick
+ * removes such a property when it reads an image with ImageMagick 6.
  *
  * @overload properties
  *   @return [Hash<String, String>] the properties

@@ -698,6 +698,11 @@ end
       <h4>Note</h4>
 
       <p>The EXIF property is not created until the first time an EXIF tag or entry number is referenced.</p>
+
+      <p>
+        ImageMagick 6 evaluates a property name that begins with <code>fx:</code> as an expression, so RMagick removes such a property when it reads an image
+        with ImageMagick 6.
+      </p>
     </div>
 
     <div class="sig">
