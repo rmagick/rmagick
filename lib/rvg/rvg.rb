@@ -214,10 +214,10 @@ module Magick
       pp(self) if ENV['debug_rvg']
       print_gc(gc) if ENV['debug_prim']
 
-      # Text is placed relative to the page, but shapes are not.
       page = @canvas.page
-      @canvas.page = Magick::Rectangle.new(0, 0, 0, 0)
       begin
+        # Text is placed relative to the page, but shapes are not.
+        @canvas.page = Magick::Rectangle.new(0, 0, 0, 0)
         gc.draw(@canvas)
       ensure
         @canvas.page = page

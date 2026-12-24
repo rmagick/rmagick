@@ -319,17 +319,19 @@
         <code>gravity</code> attribute around the rectangle described by the <span class="arg">x</span>, <span class="arg">y</span>,
         <span class="arg">width</span>, and <span class="arg">height</span> arguments. If both <span class="arg">width</span> and
         <span class="arg">height</span> are 0, the rectangle is the size of the image, offset by <span class="arg">x</span> and <span class="arg">y</span>. If
-        only one of them is 0, that side of the rectangle is 0 pixels long. The attributes described in
+        only one of them is 0, that side of the rectangle is 0 pixels long, and a <code>gravity</code> applies the <span class="arg">x</span> or
+        <span class="arg">y</span> offset of that side in the opposite direction. The attributes described in
         <a href="#attributes">annotate attributes</a>, below, influence the appearance and position of the text. These attributes may be set in the Draw object
         before calling <code>annotate</code>, or within <code>annotate</code>'s optional <span class="arg">additional parameters</span> block.
       </p>
 
       <p>
-        If the image has a page offset, for example because it was cropped, trimmed, or rotated before, the rectangle is relative to the upper-left corner of
-        the page, not of the image. If both <span class="arg">width</span> and <span class="arg">height</span> are 0 and the page has a size, the rectangle is
-        the size of the page. With a <code>gravity</code> on the right or bottom side, the text is not at the correct position of the page either, because
-        ImageMagick applies the page offset in the opposite direction. The part of the text that is outside of the image is not drawn. To position the text
-        relative to the image, reset the page before calling <code>annotate</code>.
+        If the image has a <a href="imageattrs.html#page">page</a>, for example because it was cropped, trimmed, or rotated before, the text is not positioned
+        relative to the image. <span class="arg">x</span> and <span class="arg">y</span> are relative to the upper-left corner of the page, and if both
+        <span class="arg">width</span> and <span class="arg">height</span> are 0 and the page has a size, the rectangle is the size of the page. In some cases,
+        for example with <code>SouthGravity</code>, ImageMagick applies the page offset in the opposite direction, so the text is not at the correct position of
+        the page either. The part of the text that is outside of the image is not drawn. To position the text relative to the image, reset the page before
+        calling <code>annotate</code>.
       </p>
 
       <pre class="language-ruby">img.page = Magick::Rectangle.new(0, 0, 0, 0)</pre>
@@ -2493,9 +2495,9 @@ draw.stroke_opacity('40%')
       </p>
 
       <p>
-        If the image has a page offset, for example because it was cropped, trimmed, or rotated before, the text position is relative to the upper-left corner
-        of the page, not of the image. The position of the other primitives is always relative to the image. See <a href="#annotate">annotate</a> for how to
-        reset the page.
+        If the image has a <a href="imageattrs.html#page">page</a>, for example because it was cropped, trimmed, or rotated before, the text is positioned
+        relative to the page, not to the image. The other primitives are always positioned relative to the image. See <a href="#annotate">annotate</a> for the
+        details and for how to reset the page.
       </p>
 
       <p>

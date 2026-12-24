@@ -31,6 +31,6 @@ describe Magick::RVG, '#draw' do
 
     expect(from_plain.export_pixels).not_to eq(plain.export_pixels)
     expect(from_cropped.export_pixels).to eq(from_plain.export_pixels)
-    expect(from_cropped.page).to eq(cropped.page)
+    expect([from_cropped.page, cropped.page]).to all(eq(Magick::Rectangle.new(200, 200, 20, 10)))
   end
 end
