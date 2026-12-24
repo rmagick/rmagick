@@ -18873,8 +18873,9 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
                     break;
             }
 
-            x = ULONG2NUM(nx);
-            y = ULONG2NUM(ny);
+            // CropImage takes an offset from the page, not from the image.
+            x = LONG2NUM((long)(image->page.x + nx));
+            y = LONG2NUM((long)(image->page.y + ny));
             break;
         case 4:
             x      = argv[0];
@@ -18903,7 +18904,7 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
                     ny = 0;
                     break;
                 case NorthGravity:
-                    nx = (image->columns - columns) / 2;
+                    nx = (long)(image->columns - columns) / 2;
                     ny = 0;
                     break;
                 case NorthEastGravity:
@@ -18912,18 +18913,18 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
                     break;
                 case WestGravity:
                     nx = 0;
-                    ny = (image->rows - rows) / 2;
+                    ny = (long)(image->rows - rows) / 2;
                     break;
                 case EastGravity:
                     nx = image->columns - columns;
-                    ny = (image->rows - rows) / 2;
+                    ny = (long)(image->rows - rows) / 2;
                     break;
                 case SouthWestGravity:
                     nx = 0;
                     ny = image->rows - rows;
                     break;
                 case SouthGravity:
-                    nx = (image->columns - columns) / 2;
+                    nx = (long)(image->columns - columns) / 2;
                     ny = image->rows - rows;
                     break;
                 case SouthEastGravity:
@@ -18931,8 +18932,8 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
                     ny = image->rows - rows;
                     break;
                 case CenterGravity:
-                    nx = (image->columns - columns) / 2;
-                    ny = (image->rows - rows) / 2;
+                    nx = (long)(image->columns - columns) / 2;
+                    ny = (long)(image->rows - rows) / 2;
                     break;
 #if defined(IMAGEMAGICK_6)
                 case StaticGravity:
@@ -18941,8 +18942,9 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
 #endif
             }
 
-            x = ULONG2NUM(nx);
-            y = ULONG2NUM(ny);
+            // CropImage takes an offset from the page, not from the image.
+            x = LONG2NUM((long)(image->page.x + nx));
+            y = LONG2NUM((long)(image->page.y + ny));
             break;
         default:
             if (reset_page)
