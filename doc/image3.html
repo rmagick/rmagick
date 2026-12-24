@@ -698,6 +698,11 @@ end
       <h4>Note</h4>
 
       <p>The EXIF property is not created until the first time an EXIF tag or entry number is referenced.</p>
+
+      <p>
+        ImageMagick 6 evaluates a property name that begins with <code>fx:</code>, regardless of case, as an expression. With ImageMagick 6, RMagick removes
+        such properties when it reads an image, and when <a href="image1.html#aref">[ ]</a> gets a name that begins with <code>xmp:</code>.
+      </p>
     </div>
 
     <div class="sig">

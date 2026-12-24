@@ -709,6 +709,11 @@ img = Magick::Image.read_inline(content)
         ImageMagick calls properties "attributes." I use the word "properties" to reduce the confusion with image object attributes such as
         <code>rows</code> and <code>columns</code>.
       </p>
+
+      <p>
+        With ImageMagick 6, getting a name that begins with <code>xmp:</code> removes the properties whose names begin with <code>fx:</code>. See
+        <a href="image3.html#properties">properties</a>.
+      </p>
     </div>
 
     <div class="sig">
