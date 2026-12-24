@@ -5883,8 +5883,8 @@ Image_init_copy(VALUE copy, VALUE orig)
  * Extract a region of the image defined by width, height, x, y.
  *
  * @overload crop(x, y, width, height, reset = false)
- *   @param x [Numeric] x position of start of region
- *   @param y [Numeric] y position of start of region
+ *   @param x [Numeric] x position of start of region, relative to the page
+ *   @param y [Numeric] y position of start of region, relative to the page
  *   @param width [Numeric] width of region
  *   @param height [Numeric] height of region
  *   @param reset [Boolean] true if reset the cropped image page canvas and position
@@ -5919,8 +5919,8 @@ Image_crop(int argc, VALUE *argv, VALUE self)
  * In-place form of {Image#crop}.
  *
  * @overload crop!(x, y, width, height, reset = false)
- *   @param x [Numeric] x position of start of region
- *   @param y [Numeric] y position of start of region
+ *   @param x [Numeric] x position of start of region, relative to the page
+ *   @param y [Numeric] y position of start of region, relative to the page
  *   @param width [Numeric] width of region
  *   @param height [Numeric] height of region
  *   @param reset [Boolean] true if reset the cropped image page canvas and position
@@ -18801,7 +18801,7 @@ static VALUE
 cropper(int bang, int argc, VALUE *argv, VALUE self)
 {
     VALUE x, y, width, height;
-    unsigned long nx = 0, ny = 0;
+    long nx = 0, ny = 0;
     unsigned long columns, rows;
     int reset_page = 0;
     GravityType gravity;
@@ -18834,8 +18834,8 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
             width  = argv[3];
             height = argv[4];
 
-            nx      = NUM2ULONG(x);
-            ny      = NUM2ULONG(y);
+            nx      = NUM2LONG(x);
+            ny      = NUM2LONG(y);
             columns = NUM2ULONG(width);
             rows    = NUM2ULONG(height);
             image = bang ? rm_check_frozen(self) : rm_check_readable(self);
@@ -18874,8 +18874,11 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
             }
 
             // CropImage takes an offset from the page, not from the image.
-            x = LONG2NUM((long)(image->page.x + nx));
-            y = LONG2NUM((long)(image->page.y + ny));
+            x = LONG2NUM(image->page.x + nx);
+            y = LONG2NUM(image->page.y + ny);
+            // Another to_int call could change the page.
+            width  = ULONG2NUM(columns);
+            height = ULONG2NUM(rows);
             break;
         case 4:
             x      = argv[0];
@@ -18943,8 +18946,11 @@ cropper(int bang, int argc, VALUE *argv, VALUE self)
             }
 
             // CropImage takes an offset from the page, not from the image.
-            x = LONG2NUM((long)(image->page.x + nx));
-            y = LONG2NUM((long)(image->page.y + ny));
+            x = LONG2NUM(image->page.x + nx);
+            y = LONG2NUM(image->page.y + ny);
+            // Another to_int call could change the page.
+            width  = ULONG2NUM(columns);
+            height = ULONG2NUM(rows);
             break;
         default:
             if (reset_page)

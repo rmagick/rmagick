@@ -60,13 +60,11 @@ RSpec.describe Magick::Image, '#crop' do
   it 'returns the part inside of the image when the area is larger and a gravity is given' do
     image = described_class.new(20, 30, Magick::GradientFill.new(0, 0, 20, 30, 'red', 'blue'))
 
-    gravities = Magick::GravityType.values.reject { |gravity| gravity.to_s == 'StaticGravity' }
-    gravities.each do |gravity|
+    Magick::GravityType.values do |gravity|
       expect(image.crop(gravity, 41, 50).export_pixels).to eq(image.export_pixels)
       expect(image.crop(gravity, 0, 0, 41, 50).export_pixels).to eq(image.export_pixels)
-
-      result = image.crop(gravity, 41, 10)
-      expect([result.columns, result.rows]).to eq([20, 10])
+      expect(image.crop(gravity, 41, 10).export_pixels).to eq(image.crop(gravity, 20, 10).export_pixels)
+      expect(image.crop(gravity, 10, 50).export_pixels).to eq(image.crop(gravity, 10, 30).export_pixels)
     end
   end
 end
