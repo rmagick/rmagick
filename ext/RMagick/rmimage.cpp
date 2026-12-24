@@ -1386,6 +1386,11 @@ VALUE
     }
 
     attr = rm_get_property(image, key);
+    if (LocaleNCompare(key, "xmp:", 4) == 0)
+    {
+        // This can add the elements of the XMP profile to the properties again.
+        delete_fx_properties(image);
+    }
     return attr ? rb_str_new2(attr) : Qnil;
 }
 
@@ -13863,7 +13868,8 @@ Image_read_inline(VALUE self ATTRIBUTE_UNUSED, VALUE content)
 
 
 /**
- * Delete the properties whose names begin with "fx:" from images that were read from a file.
+ * Delete the properties whose names begin with "fx:" from images. The names can come from an image
+ * file.
  *
  * No Ruby usage (internal function)
  *

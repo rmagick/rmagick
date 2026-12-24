@@ -36,23 +36,41 @@ RSpec.describe Magick::Image, '#properties' do
 
   # Regression: ImageMagick 6 evaluated the name again to write the image as a PNG
   # or MIFF file, which never ended for "fx:while(1,1)".
-  it "has no property named 'fx:...' from an image file on ImageMagick 6" do
-    names = ["fx:1+1", "FX:2+2", "fx", "comment", "label"]
-    image = described_class.new(20, 20)
-    image.format = "MIFF"
-    names.each { |name| image[name] = "str" }
+  context "with a name that begins with 'fx:' in an image file" do
+    let(:imagemagick6) { Magick::IMAGEMAGICK_VERSION.start_with?("6.") }
 
-    blob = image.to_blob
-    images = described_class.from_blob(blob) + described_class.read_inline([blob].pack("m0"))
-    images << Marshal.load(Marshal.dump(image))
-    Dir.mktmpdir do |dir|
-      path = File.join(dir, "fx.miff")
-      image.write(path)
-      images += described_class.read(path) + described_class.ping(path)
+    it "does not return the name on ImageMagick 6" do
+      image = described_class.new(20, 20)
+      image.format = "MIFF"
+      ["fx:1+1", "FX:2+2", "fx", "comment", "label"].each { |name| image[name] = "str" }
+
+      blob = Magick::ImageList.new.push(image, image.copy).to_blob
+      images = described_class.from_blob(blob) + described_class.read_inline([blob].pack("m0"))
+      images << Marshal.load(Marshal.dump(image)) << described_class._load(image._dump(0))
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "fx.miff")
+        File.binwrite(path, blob)
+        images += described_class.read(path) + described_class.ping(path)
+      end
+      expect(images.size).to eq(10)
+
+      expected = image.properties.transform_values { "str" }
+      expected = expected.except("fx:1+1", "FX:2+2") if imagemagick6
+      expect(images.map { |result| result.properties.slice(*image.properties.keys) }).to all(eq(expected))
     end
 
-    names = %w[fx comment label] if Magick::IMAGEMAGICK_VERSION.start_with?("6.")
-    expect(images.map { |result| result.properties.keys.grep(/\A(fx|comment|label)/i) }).to all(match_array(names))
+    it "does not return the name from an XMP profile on ImageMagick 6" do
+      image = described_class.new(20, 20)
+      image.profile!("xmp", <<~XMP)
+        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/"><fx:1+1>str</fx:1+1><xmp:Rating>5</xmp:Rating></rdf:Description>
+        </rdf:RDF></x:xmpmeta>
+      XMP
+
+      expect(image["xmp:Rating"]).to eq("5")
+      expect(image["xmp:Label"]).to be(nil)
+      expect(image.properties).to eq(imagemagick6 ? { "xmp:Rating" => "5" } : { "fx:1+1" => "str", "xmp:Rating" => "5" })
+    end
   end
 
   it "yields the properties of a frozen image" do
