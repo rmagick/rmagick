@@ -56,6 +56,9 @@ RSpec/ClassCheck:
 #
 ################################################################################
 
+Metrics:
+  Enabled: false
+
 RSpec/AlignLeftLetBrace:
   Enabled: false
 
