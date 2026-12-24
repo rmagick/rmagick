@@ -12714,8 +12714,7 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     image = rm_check_readable(self);
     // PolaroidImage measures the line from its start again for every character, and parses
     // the whole "type:features" each time.
-    rm_check_property_size(image, "Caption");
-    caption = rm_get_property(image, "Caption");
+    caption = rm_check_property_size(image, "Caption");
     // PolaroidImage uses uninitialized metrics if there is no character to measure.
     if (caption && caption[strspn(caption, "\n")] != '\0')
     {

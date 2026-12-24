@@ -161,6 +161,9 @@ RSpec.describe Magick::ImageList, "#montage" do
     end
 
     expect(image_list.montage { image_list[1]['Label'] = 'x' }).to be_instance_of(described_class)
+
+    image_list[1]['Label'] = 'x'
+    expect { image_list.montage { image_list[1]['Label'] = 'x' * 1001 } }.to raise_error(ArgumentError)
   end
 
   it 'does not let an image be destroyed while it copies the images or makes the montage' do

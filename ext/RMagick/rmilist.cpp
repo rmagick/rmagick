@@ -561,10 +561,8 @@ check_montage_label(VALUE obj)
     // The label with the most lines sets the height of all the rows of tiles.
     static const size_t MAX_LINES = 100;
     Image *image = rm_check_readable(obj);
-    size_t lines;
+    size_t lines = MultilineCensus(rm_check_property_size(image, "Label"));
 
-    rm_check_property_size(image, "Label");
-    lines = MultilineCensus(rm_get_property(image, "Label"));
     if (lines > MAX_LINES)
     {
         rb_raise(rb_eArgError, "the Label property must not have more than %" RMIuSIZE " lines (%" RMIuSIZE " lines given)",
@@ -589,6 +587,7 @@ check_montage_label(VALUE obj)
  *   @yieldparam opt [Magick::ImageList::Montage]
  *
  * @return [Magick::ImageList] a new image list
+ * @raise [ArgumentError] if a label is longer than 1000 bytes or has more than 100 lines
  */
 VALUE
 ImageList_montage(VALUE self)
@@ -930,7 +929,7 @@ rm_imagelist_from_images(Image *images)
  * No Ruby usage (internal function)
  *
  * @param imagelist the imagelist
- * @param check rm_check_writable or rm_check_frozen
+ * @param check rm_check_writable, rm_check_frozen or check_montage_label
  */
 static void
 check_images(VALUE imagelist, Image *(*check)(VALUE))

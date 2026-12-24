@@ -1271,15 +1271,16 @@ rm_get_property(const Image *img, const char *property)
 
 
 /**
- * Check the size of a property that ImageMagick reads to draw a text.
+ * Get a property that ImageMagick reads to draw a text, checking its size.
  *
  * No Ruby usage (internal function)
  *
  * @param image the image
  * @param property the name of the property
+ * @return the property value
  * @throw ArgumentError if the value is too long
  */
-void
+const char *
 rm_check_property_size(const Image *image, const char *property)
 {
     // The calls that draw the text cannot be interrupted, and the value can come from an image file.
@@ -1292,6 +1293,8 @@ rm_check_property_size(const Image *image, const char *property)
         rb_raise(rb_eArgError, "the %s property must not be longer than %" RMIuSIZE " bytes (%" RMIuSIZE " bytes given)",
                  property, MAX_VALUE_SIZE, size);
     }
+
+    return value;
 }
 
 
