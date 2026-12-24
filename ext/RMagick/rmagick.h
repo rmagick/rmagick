@@ -1215,6 +1215,7 @@ extern void   rm_delete_temp_image(char *);
 extern bool   rm_copy_temp_image(const char *, char *, size_t);
 extern void   rm_attr_write(VALUE, VALUE);
 extern const char *rm_get_property(const Image *, const char *);
+extern void rm_check_property_size(const Image *, const char *);
 extern MagickBooleanType rm_set_property(Image *, const char *, const char *);
 extern void   rm_set_option_artifacts(Image *, Info *);
 extern void   rm_sync_image_options(Image *, Info *, VALUE);

@@ -140,6 +140,29 @@ RSpec.describe Magick::ImageList, "#montage" do
     expect(attributes.call).to eq(before)
   end
 
+  it 'raises an error if a label is longer than 1000 bytes or has more than 100 lines' do
+    image_list = described_class.new
+    image_list << Magick::Image.new(2, 2) << Magick::Image.new(2, 2)
+    rows_without_label = image_list.montage.first.rows
+
+    ['x' * 1000, "x\n" * 99].each do |label|
+      image_list[1]['Label'] = label
+      expect(image_list.montage.first.rows).to be > rows_without_label
+    end
+
+    ['x' * 1001, "\u3042" * 334].each do |label|
+      image_list[1]['Label'] = label
+      expect { image_list.montage }.to raise_error(ArgumentError, /Label property must not be longer than 1000 bytes/)
+    end
+
+    ["x\n" * 100, "\n" * 100].each do |label|
+      image_list[1]['Label'] = label
+      expect { image_list.montage }.to raise_error(ArgumentError, /Label property must not have more than 100 lines \(101 lines given\)/)
+    end
+
+    expect(image_list.montage { image_list[1]['Label'] = 'x' }).to be_instance_of(described_class)
+  end
+
   it 'does not let an image be destroyed while it copies the images or makes the montage' do
     image_list = described_class.new
     image_list << Magick::Image.new(1, 1) << Magick::Image.new(1, 1)

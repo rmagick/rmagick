@@ -547,7 +547,38 @@ ImageList_flatten_images(VALUE self)
 
 
 /**
- * Tile one or more thumbnails across an image canvas.
+ * Check the label that ImageList#montage draws under an image.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param obj the Image object
+ * @return the C image structure for the image
+ * @throw ArgumentError if the label is too long or has too many lines
+ */
+static Image *
+check_montage_label(VALUE obj)
+{
+    // The label with the most lines sets the height of all the rows of tiles.
+    static const size_t MAX_LINES = 100;
+    Image *image = rm_check_readable(obj);
+    size_t lines;
+
+    rm_check_property_size(image, "Label");
+    lines = MultilineCensus(rm_get_property(image, "Label"));
+    if (lines > MAX_LINES)
+    {
+        rb_raise(rb_eArgError, "the Label property must not have more than %" RMIuSIZE " lines (%" RMIuSIZE " lines given)",
+                 MAX_LINES, lines);
+    }
+
+    return image;
+}
+
+
+/**
+ * Tile one or more thumbnails across an image canvas. If an image has a "Label" property, the
+ * value is drawn under its tile. The label must not be longer than 1000 bytes or have more than
+ * 100 lines.
  *
  * @overload montage
  *
@@ -575,6 +606,8 @@ ImageList_montage(VALUE self)
     }
 
     TypedData_Get_Struct(montage_obj, MagickMontage, &rm_montage_data_type, montage);
+
+    check_images(self, check_montage_label);
 
     VALUE linked;
     // The list links copies of the images, so the options below leave the

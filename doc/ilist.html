@@ -1163,6 +1163,11 @@ i = Magick::ImageList.new("images/Button_A.gif", "images/Button_B.gif")
       </p>
       <pre class="language-ruby">img[2]['Label'] = "Mom's Birthday"</pre>
 
+      <p>
+        A label longer than 1000 bytes, or with more than 100 lines, raises an <code>ArgumentError</code>. An image file can have a label too. If it is too
+        long, shorten it or set it to <code>nil</code> before calling <code>montage</code>.
+      </p>
+
       <p>See <a href="image1.html#aset">[]=</a>.</p>
 
       <h4>Returns</h4>
