@@ -6417,10 +6417,7 @@ set_border_background_color(Image *image, unsigned long width, ExceptionInfo *ex
     image->background_color.green = ClampToQuantum(QuantumRange * green / count);
     image->background_color.blue = ClampToQuantum(QuantumRange * blue / count);
 #if defined(IMAGEMAGICK_7)
-    if ((GetPixelAlphaTraits(image) & UpdatePixelTrait) != 0)
-    {
-        image->background_color.alpha = ClampToQuantum(QuantumRange * alpha / count);
-    }
+    image->background_color.alpha = ClampToQuantum(QuantumRange * alpha / count);
 #else
     image->background_color.opacity = ClampToQuantum(QuantumRange * alpha / count);
 #endif
@@ -6484,7 +6481,7 @@ DEFINE_GVL_STUB4(deskew_image, const Image *, const double, const bool, Exceptio
  *     image to be auto-cropped. A number is the pixel width of the border whose average color is used as
  *     the background (e.g. 40). With true, the image's background color is used. With false or nil, the
  *     image is not cropped. Without this argument, the image is cropped only if its "deskew:auto-crop"
- *     artifact is "true".
+ *     artifact is "true", "yes", "on" or "1".
  *   @return [Magick::Image] a new image
  */
 VALUE

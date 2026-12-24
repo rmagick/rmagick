@@ -35,6 +35,16 @@ RSpec.describe Magick::Image, '#deskew' do
     expect(cropped.rows).to be < plain.rows * 0.7
   end
 
+  it 'takes the border as opaque when it auto-crops an image without an alpha channel' do
+    image = skewed_image('white', 'black')
+    image.alpha(Magick::DeactivateAlphaChannel)
+    cropped = image.deskew(0.40, 10)
+
+    image.background_color = 'none'
+    result = image.deskew(0.40, 10)
+    expect([result.columns, result.rows]).to eq([cropped.columns, cropped.rows])
+  end
+
   it 'auto-crops with the background color of the image when auto_crop_width is true' do
     image = skewed_image('white', 'black')
 
@@ -84,6 +94,7 @@ RSpec.describe Magick::Image, '#deskew' do
 
   it 'returns a transparent pixel when it auto-crops an image without content' do
     image = described_class.new(50, 50)
+    image.page = Magick::Rectangle.new(100, 100, 25, 25)
     [nil, 'north'].each do |edges|
       image.define('trim:edges', edges)
       result = image.deskew(0.40, true)
