@@ -84,10 +84,6 @@ const rb_data_type_t rm_image_data_type = {
 
 static const char *BlackPointCompensationKey = "PROFILE:black-point-compensation";
 
-// PolaroidImage measures the line from its start again for every character, and
-// the call cannot be interrupted. The caption can come from an image file.
-static const size_t MAX_POLAROID_CAPTION_SIZE = 1000;
-
 
 DEFINE_GVL_STUB4(AdaptiveBlurImage, const Image *, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB4(AdaptiveResizeImage, const Image *, const size_t, const size_t, ExceptionInfo *);
@@ -12703,14 +12699,22 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     caption = rm_get_property(image, "Caption");
     if (caption)
     {
+        // PolaroidImage measures the line from its start again for every character, and
+        // the call cannot be interrupted. The caption can come from an image file.
+        static const size_t MAX_CAPTION_SIZE = 1000;
         size_t size = strlen(caption);
 
-        if (size > MAX_POLAROID_CAPTION_SIZE)
+        if (size > MAX_CAPTION_SIZE)
         {
-            rb_raise(rb_eArgError, "the caption must not be longer than %lu bytes (%lu bytes given)",
-                     (unsigned long)MAX_POLAROID_CAPTION_SIZE, (unsigned long)size);
+            rb_raise(rb_eArgError, "the caption must not be longer than %" RMIuSIZE " bytes (%" RMIuSIZE " bytes given)",
+                     MAX_CAPTION_SIZE, size);
         }
-        escaped = rm_escape_property_text(caption);
+
+        // PolaroidImage uses uninitialized metrics if there is no character to measure.
+        if (caption[strspn(caption, "\n")] != '\0')
+        {
+            escaped = rm_escape_property_text(caption);
+        }
     }
 
     clone = rm_clone_image(image, self);
@@ -12721,7 +12725,7 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     // ImageMagick 6 does not take the caption as an argument, it reads the property.
     if (caption)
     {
-        rm_set_property(clone, "Caption", RSTRING_PTR(escaped));
+        rm_set_property(clone, "Caption", NIL_P(escaped) ? NULL : RSTRING_PTR(escaped));
         RB_GC_GUARD(escaped);
     }
 

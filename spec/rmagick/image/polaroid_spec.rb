@@ -57,13 +57,30 @@ RSpec.describe Magick::Image, '#polaroid' do
 
   it 'raises an error if the Caption property is longer than 1000 bytes' do
     image = described_class.new(200, 20)
+    rows_without_caption = image.polaroid(0).rows
 
     image['Caption'] = 'x' * 1000
-    expect(image.polaroid(0).rows).to be > image.rows
+    expect(image.polaroid(0).rows).to be > rows_without_caption
 
     ['x' * 1001, "\u3042" * 334].each do |caption|
       image['Caption'] = caption
       expect { image.polaroid }.to raise_error(ArgumentError, /must not be longer than 1000 bytes/)
+    end
+
+    expect(image.polaroid { image['Caption'] = 'x' }).to be_instance_of(described_class)
+    expect { image.polaroid { image['Caption'] = 'x' * 1001 } }.to raise_error(ArgumentError)
+  end
+
+  it 'draws no caption if the Caption property is empty or has only line breaks' do
+    image = described_class.new(200, 20)
+    without_caption = image.polaroid(0).export_pixels
+
+    ['', "\n", "\n\n\n"].each do |caption|
+      image['Caption'] = caption
+      result = image.polaroid(0)
+
+      expect(result.export_pixels).to eq(without_caption), caption.inspect
+      expect(result['Caption']).to eq(caption)
     end
   end
 
