@@ -176,7 +176,6 @@ DEFINE_GVL_STUB4(FrameImage, const Image *, const FrameInfo *, const CompositeOp
 DEFINE_GVL_STUB5(FunctionImage, Image *, const MagickFunction, const size_t, const double *, ExceptionInfo *);
 DEFINE_GVL_STUB3(FxImage, const Image *, const char *, ExceptionInfo *);
 DEFINE_GVL_STUB3(GammaImage, Image *, const double, ExceptionInfo *);
-DEFINE_GVL_STUB5(GetImageDistortion, Image *, const Image *, const MetricType, double *, ExceptionInfo *);
 DEFINE_GVL_STUB3(GetImageEntropy, const Image *, double *, ExceptionInfo *);
 DEFINE_GVL_STUB4(GetImageExtrema, const Image *, size_t *, size_t *, ExceptionInfo *);
 DEFINE_GVL_STUB3(GetImageMask, const Image *, const PixelMask, ExceptionInfo *);
@@ -6627,7 +6626,54 @@ Image_destroyed_q(VALUE self)
 }
 
 
-#if defined(IMAGEMAGICK_6)
+/**
+ * Check whether the pixels of an image can be read. A pinged image can have no pixels.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param exception the exception
+ * @return true if the pixels can be read
+ */
+static bool
+can_read_pixels(const Image *image, ExceptionInfo *exception)
+{
+    CacheView *view = AcquireVirtualCacheView(image, exception);
+    bool readable = GetCacheViewVirtualPixels(view, 0, 0, 1, 1, exception) != NULL;
+    DestroyCacheView(view);
+    return readable;
+}
+
+
+#if defined(IMAGEMAGICK_7)
+/**
+ * Compute the distortion of two images.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param reference the image to compare with
+ * @param metric the distortion metric
+ * @param distortion the computed distortion
+ * @param exception the exception
+ * @return MagickFalse if the images cannot be compared
+ */
+static MagickBooleanType
+image_distortion(Image *image, const Image *reference, const MetricType metric, double *distortion, ExceptionInfo *exception)
+{
+    // GetImageDistortion does not report unreadable pixels with
+    // PerceptualHashErrorMetric, and MeanErrorPerPixelErrorMetric clears the
+    // errors of the image.
+    if (!can_read_pixels(image, exception) || !can_read_pixels(reference, exception))
+    {
+        return MagickFalse;
+    }
+
+    return GetImageDistortion(image, reference, metric, distortion, exception);
+}
+
+DEFINE_GVL_STUB5(image_distortion, Image *, const Image *, const MetricType, double *, ExceptionInfo *);
+#else
 /**
  * Store the errors of the comparison in the image.
  *
@@ -6635,26 +6681,21 @@ Image_destroyed_q(VALUE self)
  *
  * @param image the image
  * @param reference the image to compare with
- * @return MagickFalse if the pixels of an image cannot be read
+ * @return MagickFalse if the images cannot be compared
  */
 static MagickBooleanType
 compare_errors(Image *image, const Image *reference)
 {
-    const Image *images[] = { image, reference };
+    ErrorInfo error = image->error;
 
-    // IsImagesEqual reports that the images are equal if it cannot read the pixels.
-    for (const Image *source : images)
+    // IsImagesEqual reports unreadable pixels as equal images.
+    if (IsImagesEqual(image, reference) &&
+        (!can_read_pixels(image, &image->exception) || !can_read_pixels(reference, &image->exception)))
     {
-        CacheView *view = AcquireVirtualCacheView(source, &image->exception);
-        bool readable = GetCacheViewVirtualPixels(view, 0, 0, 1, 1, &image->exception) != NULL;
-        DestroyCacheView(view);
-        if (!readable)
-        {
-            return MagickFalse;
-        }
+        image->error = error;
+        return MagickFalse;
     }
 
-    IsImagesEqual(image, reference);
     return MagickTrue;
 }
 
@@ -6705,7 +6746,7 @@ Image_difference(VALUE self, VALUE other)
     target = frozen ? shallow_clone(image, exception) : image;
 
 #if defined(IMAGEMAGICK_7)
-    DECLARE_GVL_CALL(call, GetImageDistortion, target, image2, MeanErrorPerPixelErrorMetric, &distortion, exception);
+    DECLARE_GVL_CALL(call, image_distortion, target, image2, MeanErrorPerPixelErrorMetric, &distortion, exception);
 #else
     if (frozen)
     {
@@ -7335,7 +7376,7 @@ Image_distortion_channel(int argc, VALUE *argv, VALUE self)
     exception = AcquireExceptionInfo();
 #if defined(IMAGEMAGICK_7)
     BEGIN_CHANNEL_CLONE(masked, image, channels);
-    DECLARE_GVL_CALL(call, GetImageDistortion, masked, reconstruct, metric, &distortion, exception);
+    DECLARE_GVL_CALL(call, image_distortion, masked, reconstruct, metric, &distortion, exception);
     okay = call.read(self).destroy(masked).read(rec).release(exception).run<MagickBooleanType>();
     END_CHANNEL_CLONE(masked);
 #else

@@ -45,8 +45,11 @@ RSpec.describe Magick::Image, '#difference' do
       described_class.new(20, 20, Magick::GradientFill.new(0, 0, 20, 20, 'red', 'blue')).write(path)
       pinged = described_class.ping(path).first
       image = described_class.new(20, 20)
+      image.difference(described_class.new(20, 20, Magick::SolidFill.new('blue')))
+      error = image.mean_error_per_pixel
 
       expect { image.difference(pinged) }.to raise_error(RuntimeError, /failed to return a result/)
+      expect(image.mean_error_per_pixel).to eq(error)
       expect { pinged.difference(image) }.to raise_error(RuntimeError, /failed to return a result/)
       expect { pinged.freeze.difference(image) }.to raise_error(RuntimeError, /failed to return a result/)
     end

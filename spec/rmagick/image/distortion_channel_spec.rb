@@ -55,8 +55,10 @@ RSpec.describe Magick::Image, '#distortion_channel' do
       pinged = described_class.ping(path).first
       image = described_class.new(20, 20)
 
-      expect { image.distortion_channel(pinged, Magick::MeanAbsoluteErrorMetric) }.to raise_error(RuntimeError, /failed to return a result/)
-      expect { pinged.distortion_channel(image, Magick::MeanAbsoluteErrorMetric) }.to raise_error(RuntimeError, /failed to return a result/)
+      [Magick::MeanAbsoluteErrorMetric, Magick::PerceptualHashErrorMetric].each do |metric|
+        expect { image.distortion_channel(pinged, metric) }.to raise_error(RuntimeError, /failed to return a result/)
+        expect { pinged.distortion_channel(image, metric) }.to raise_error(RuntimeError, /failed to return a result/)
+      end
     end
   end
 end
