@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tmpdir'
+
 RSpec.describe Magick::Image, "#compare_channel" do
   it "works" do
     image1 = described_class.read(IMAGES_DIR + '/Button_0.gif').first
