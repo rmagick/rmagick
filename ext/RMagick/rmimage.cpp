@@ -934,16 +934,17 @@ Image_adaptive_sharpen_channel(int argc, VALUE *argv, VALUE self)
  * doesn't contain distinctive peaks.
  *
  * @overload adaptive_threshold(width = 3, height = 3, bias = 0)
- *   @param width [Numeric] the width of the local neighborhood.
- *   @param height [Numeric] the height of the local neighborhood.
+ *   @param width [Numeric] the width of the local neighborhood, >= 0
+ *   @param height [Numeric] the height of the local neighborhood, >= 0
  *   @param bias [Numeric] the mean offset
  *   @return [Magick::Image] a new image
+ *   @raise [ArgumentError] if the width or height is negative
  */
 VALUE
 Image_adaptive_threshold(int argc, VALUE *argv, VALUE self)
 {
     Image *image, *new_image;
-    unsigned long width = 3, height = 3;
+    long width = 3, height = 3;
     double bias = 0;
     ExceptionInfo *exception;
 
@@ -954,18 +955,24 @@ Image_adaptive_threshold(int argc, VALUE *argv, VALUE self)
         case 3:
             bias = NUM2DBL(argv[2]);
         case 2:
-            height = NUM2ULONG(argv[1]);
+            height = NUM2LONG(argv[1]);
         case 1:
-            width  = NUM2ULONG(argv[0]);
+            width  = NUM2LONG(argv[0]);
         case 0:
             break;
         default:
             rb_raise(rb_eArgError, "wrong number of arguments (%d for 0 to 3)", argc);
     }
 
+    // ImageMagick would read outside of its pixel buffer.
+    if (width < 0 || height < 0)
+    {
+        rb_raise(rb_eArgError, "width and height must be >= 0 (%ldx%ld given)", width, height);
+    }
+
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
-    DECLARE_GVL_CALL(call, AdaptiveThresholdImage, image, width, height, bias, exception);
+    DECLARE_GVL_CALL(call, AdaptiveThresholdImage, image, (size_t)width, (size_t)height, bias, exception);
     new_image = call.read(self).release(exception).run<Image *>();
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
