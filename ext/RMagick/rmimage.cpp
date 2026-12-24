@@ -18372,6 +18372,11 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
     DECLARE_GVL_CALL(flip_call, FlipImage, image, exception);
     flip_image = flip_call.read(self).release(exception).run<Image *>();
     rm_check_exception(exception, flip_image, DestroyOnError);
+    if (!flip_image)
+    {
+        DestroyExceptionInfo(exception);
+        rm_ensure_result(flip_image);
+    }
 
 
     geometry.x = 0;
@@ -18382,6 +18387,11 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
     reflection = crop_call.read(self).destroy(flip_image).release(exception).run<Image *>();
     DestroyImage(flip_image);
     rm_check_exception(exception, reflection, DestroyOnError);
+    if (!reflection)
+    {
+        DestroyExceptionInfo(exception);
+        rm_ensure_result(reflection);
+    }
 
 
 #if defined(IMAGEMAGICK_7)
