@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tmpdir'
+
 RSpec.describe Magick::Image, '#distortion_channel' do
   it 'works' do
     image1 = described_class.new(20, 20)
@@ -44,5 +46,19 @@ RSpec.describe Magick::Image, '#distortion_channel' do
     image_list.new_image(10, 10)
     expect { image.distortion_channel(image_list, Magick::MeanAbsoluteErrorMetric) }.not_to raise_error
     expect { image.distortion_channel(image_list, Magick::MeanSquaredErrorMetric, Magick::RedChannel, Magick::BlueChannel) }.not_to raise_error
+  end
+
+  it 'raises an error when the pixels of an image cannot be read' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'color.png')
+      described_class.new(20, 20, Magick::GradientFill.new(0, 0, 20, 20, 'red', 'blue')).write(path)
+      pinged = described_class.ping(path).first
+      image = described_class.new(20, 20)
+
+      [Magick::MeanAbsoluteErrorMetric, Magick::PerceptualHashErrorMetric].each do |metric|
+        expect { image.distortion_channel(pinged, metric) }.to raise_error(RuntimeError, /failed to return a result/)
+        expect { pinged.distortion_channel(image, metric) }.to raise_error(RuntimeError, /failed to return a result/)
+      end
+    end
   end
 end

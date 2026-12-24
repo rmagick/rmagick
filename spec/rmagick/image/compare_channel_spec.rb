@@ -121,4 +121,14 @@ RSpec.describe Magick::Image, "#compare_channel" do
         .to raise_error(RuntimeError, /failed to return a result/)
     end
   end
+
+  it 'returns a difference image that is not limited to the given channels' do
+    image = described_class.new(4, 4) { |options| options.background_color = 'red' }
+    reference = described_class.new(4, 4) { |options| options.background_color = 'blue' }
+
+    difference, = image.compare_channel(reference, Magick::MeanAbsoluteErrorMetric, Magick::RedChannel)
+    pixels = difference.export_pixels(0, 0, 1, 1, 'RGB')
+
+    expect(difference.negate.export_pixels(0, 0, 1, 1, 'RGB')).to match(pixels.map { |value| be_within(1).of(Magick::QuantumRange - value) })
+  end
 end
