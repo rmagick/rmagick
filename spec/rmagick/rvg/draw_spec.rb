@@ -16,4 +16,21 @@ describe Magick::RVG, '#draw' do
     expect(pixel.red).to eq(Magick::QuantumRange)
     expect(pixel.alpha).to be_within(1).of(Magick::QuantumRange / 2)
   end
+
+  it 'draws text relative to a background image that has a page offset' do
+    plain = Magick::Image.new(60, 40)
+    cropped = Magick::Image.new(200, 200).crop(20, 10, 60, 40)
+
+    from_plain, from_cropped = [plain, cropped].map do |background|
+      rvg = described_class.new(60, 40) do |canvas|
+        canvas.background_image = background
+        canvas.text(5, 25, 'Ab')
+      end
+      rvg.draw
+    end
+
+    expect(from_plain.export_pixels).not_to eq(plain.export_pixels)
+    expect(from_cropped.export_pixels).to eq(from_plain.export_pixels)
+    expect(from_cropped.page).to eq(cropped.page)
+  end
 end
