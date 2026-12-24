@@ -25,6 +25,7 @@ RSpec.describe Magick::Image, '#wet_floor' do
     expect(result.columns).to eq(30)
     expect(result.rows).to eq(12)
     expect(result).to eq(image.crop(20, 10, 30, 36, true).wet_floor)
+    expect(result.page).to eq(Magick::Rectangle.new(60, 60, 20, 14))
   end
 
   # Regression: the number of rows was rounded down to 0, and the result had the size of the image.
@@ -33,6 +34,7 @@ RSpec.describe Magick::Image, '#wet_floor' do
 
     expect(result.columns).to eq(20)
     expect(result.rows).to eq(1)
+    expect(result.pixel_color(0, 0).alpha).to be_within(1).of(Magick::QuantumRange / 2)
   end
 
   # Regression: FlipImage returns no image for most of the pinged images, and no exception. This call crashed.

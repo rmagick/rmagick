@@ -18297,9 +18297,9 @@ Image_wave(int argc, VALUE *argv, VALUE self)
  *   @param rate [Numeric] A non-negative value that specifies how rapidly the reflection transitions
  *     from the initial level of transparency to entirely transparent. The default value is 1.0, which
  *     means that the transition occurs in 1/3 the image height. Values greater than 1.0 speed up the
- *     transition (the reflection will have fewer rows), values lower than 1.0 slow down the
- *     transition (the reflection will have more rows). A value of 0.0 means that the level of
- *     transparency will not change.
+ *     transition (the reflection will have fewer rows, but at least one), values lower than 1.0 slow
+ *     down the transition (the reflection will have more rows). A value of 0.0 means that the level
+ *     of transparency will not change.
  *   @return [Magick::Image] a new image
  *   @see http://en.wikipedia.org/wiki/Wet_floor_effect
  */
