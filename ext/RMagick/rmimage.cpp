@@ -13105,9 +13105,26 @@ Image_quantize(int argc, VALUE *argv, VALUE self)
 
 
 /**
+ * Convert the angle of a radial blur, which is the width of the blur, so the sign is ignored.
+ * ImageMagick before 7.1.2-36 and 6.9.13-61 never returns for a small negative angle, and the
+ * OpenCL code of the later versions still calculates the steps in the same way.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param angle [Numeric] the angle (in degrees)
+ * @return the absolute value of the angle
+ */
+static double
+radial_blur_angle(VALUE angle)
+{
+    return std::fabs(NUM2DBL(angle));
+}
+
+
+/**
  * Applies a radial blur to the image.
  *
- * @param angle_obj [Numeric] the angle (in degrees)
+ * @param angle_obj [Numeric] the angle (in degrees), the sign is ignored
  * @return [Magick::Image] a new image
  */
 VALUE
@@ -13115,7 +13132,7 @@ Image_radial_blur(VALUE self, VALUE angle_obj)
 {
     Image *image, *new_image;
     ExceptionInfo *exception;
-    double angle = NUM2DBL(angle_obj);
+    double angle = radial_blur_angle(angle_obj);
 
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
@@ -13133,11 +13150,11 @@ Image_radial_blur(VALUE self, VALUE angle_obj)
  * Applies a radial blur to the selected image channels.
  *
  * @overload radial_blur_channel(angle, channel = Magick::AllChannels)
- *   @param angle [Numeric] the angle (in degrees)
+ *   @param angle [Numeric] the angle (in degrees), the sign is ignored
  *   @param channel [Magick::ChannelType] a ChannelType arguments.
  *
  * @overload radial_blur_channel(angle, *channels)
- *   @param angle [Numeric] the angle (in degrees)
+ *   @param angle [Numeric] the angle (in degrees), the sign is ignored
  *   @param *channels [Magick::ChannelType] one or more ChannelType arguments.
  *
  * @return [Magick::Image] a new image
@@ -13163,7 +13180,7 @@ Image_radial_blur_channel(int argc, VALUE *argv, VALUE self)
         raise_ChannelType_error(argv[argc-1]);
     }
 
-    angle = NUM2DBL(argv[0]);
+    angle = radial_blur_angle(argv[0]);
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
 
