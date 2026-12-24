@@ -965,6 +965,8 @@ Image_adaptive_threshold(int argc, VALUE *argv, VALUE self)
             rb_raise(rb_eArgError, "wrong number of arguments (%d for 0 to 3)", argc);
     }
 
+    image = rm_check_readable(self);
+
     // ImageMagick adds the width to the columns of the image. A negative width wraps that sum around,
     // and ImageMagick reads outside of its pixel buffer.
     if (width < 0 || height < 0)
@@ -972,7 +974,6 @@ Image_adaptive_threshold(int argc, VALUE *argv, VALUE self)
         rb_raise(rb_eArgError, "width and height must be >= 0 (%ldx%ld given)", width, height);
     }
 
-    image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
     DECLARE_GVL_CALL(call, AdaptiveThresholdImage, image, (size_t)width, (size_t)height, bias, exception);
     new_image = call.read(self).release(exception).run<Image *>();
