@@ -547,7 +547,36 @@ ImageList_flatten_images(VALUE self)
 
 
 /**
- * Tile one or more thumbnails across an image canvas.
+ * Check the label that ImageList#montage draws under an image.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param obj the Image object
+ * @return the C image structure for the image
+ * @throw ArgumentError if the label is too long or has too many lines
+ */
+static Image *
+check_montage_label(VALUE obj)
+{
+    // The label with the most lines sets the height of all the rows of tiles.
+    static const size_t MAX_LINES = 100;
+    Image *image = rm_check_readable(obj);
+    size_t lines = MultilineCensus(rm_check_property_size(image, "Label"));
+
+    if (lines > MAX_LINES)
+    {
+        rb_raise(rb_eArgError, "the Label property must not have more than %" RMIuSIZE " lines (%" RMIuSIZE " lines given)",
+                 MAX_LINES, lines);
+    }
+
+    return image;
+}
+
+
+/**
+ * Tile one or more thumbnails across an image canvas. If an image has a "Label" property, the
+ * value is drawn under its tile. The label must not be longer than 1000 bytes or have more than
+ * 100 lines.
  *
  * @overload montage
  *
@@ -558,6 +587,7 @@ ImageList_flatten_images(VALUE self)
  *   @yieldparam opt [Magick::ImageList::Montage]
  *
  * @return [Magick::ImageList] a new image list
+ * @raise [ArgumentError] if a label is longer than 1000 bytes or has more than 100 lines
  */
 VALUE
 ImageList_montage(VALUE self)
@@ -575,6 +605,8 @@ ImageList_montage(VALUE self)
     }
 
     TypedData_Get_Struct(montage_obj, MagickMontage, &rm_montage_data_type, montage);
+
+    check_images(self, check_montage_label);
 
     VALUE linked;
     // The list links copies of the images, so the options below leave the
@@ -897,7 +929,7 @@ rm_imagelist_from_images(Image *images)
  * No Ruby usage (internal function)
  *
  * @param imagelist the imagelist
- * @param check rm_check_writable or rm_check_frozen
+ * @param check rm_check_writable, rm_check_frozen or check_montage_label
  */
 static void
 check_images(VALUE imagelist, Image *(*check)(VALUE))
