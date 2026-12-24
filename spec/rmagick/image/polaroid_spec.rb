@@ -62,25 +62,45 @@ RSpec.describe Magick::Image, '#polaroid' do
     image['Caption'] = 'x' * 1000
     expect(image.polaroid(0).rows).to be > rows_without_caption
 
-    ['x' * 1001, "\u3042" * 334].each do |caption|
+    ['x' * 1001, "\u3042" * 334, "\n" * 1001].each do |caption|
       image['Caption'] = caption
       expect { image.polaroid }.to raise_error(ArgumentError, /must not be longer than 1000 bytes/)
     end
 
     expect(image.polaroid { image['Caption'] = 'x' }).to be_instance_of(described_class)
+
+    image['Caption'] = 'x'
     expect { image.polaroid { image['Caption'] = 'x' * 1001 } }.to raise_error(ArgumentError)
+  end
+
+  it 'raises an error if the type:features property is longer than 1000 bytes and a caption is drawn' do
+    image = described_class.new(200, 20)
+    image['type:features'] = 'liga,' * 201
+
+    expect { image.polaroid }.not_to raise_error
+
+    image['Caption'] = 'x'
+    expect { image.polaroid }.to raise_error(ArgumentError, /type:features property must not be longer than 1000 bytes/)
+
+    image['type:features'] = 'liga,' * 200
+    expect { image.polaroid }.not_to raise_error
   end
 
   it 'draws no caption if the Caption property is empty or has only line breaks' do
     image = described_class.new(200, 20)
-    without_caption = image.polaroid(0).export_pixels
+    without_caption = image.polaroid(0)
 
     ['', "\n", "\n\n\n"].each do |caption|
       image['Caption'] = caption
       result = image.polaroid(0)
 
-      expect(result.export_pixels).to eq(without_caption), caption.inspect
+      expect(result.export_pixels).to eq(without_caption.export_pixels), caption.inspect
       expect(result['Caption']).to eq(caption)
+    end
+
+    [' ', "\na"].each do |caption|
+      image['Caption'] = caption
+      expect(image.polaroid(0).rows).to be > without_caption.rows
     end
   end
 
