@@ -6433,13 +6433,24 @@ set_border_background_color(Image *image, unsigned long width, ExceptionInfo *ex
  * @param image the image, with "deskew:auto-crop" set to "false"
  * @param threshold the threshold
  * @param auto_crop whether to crop the image
+ * @param width the width in pixels of the border to take the background color from, or 0
  * @param exception the exception info
  * @return a new image, or NULL
  */
 static Image *
-deskew_image(const Image *image, const double threshold, const bool auto_crop, ExceptionInfo *exception)
+deskew_image(Image *image, const double threshold, const bool auto_crop, const unsigned long width,
+             ExceptionInfo *exception)
 {
     Image *deskewed, *median, *cropped = NULL;
+
+    if (width > 0)
+    {
+        set_border_background_color(image, width, exception);
+        if (exception->severity >= ErrorException)
+        {
+            return NULL;
+        }
+    }
 
     deskewed = DeskewImage(image, threshold, exception);
     if (!auto_crop || !deskewed)
@@ -6457,6 +6468,7 @@ deskew_image(const Image *image, const double threshold, const bool auto_crop, E
                 box.x >= (ssize_t)deskewed->columns || box.y >= (ssize_t)deskewed->rows)
         {
             // There is no content. CropImage returns a transparent pixel for a box out of the image.
+            deskewed->page.x = deskewed->page.y = 0;
             box.x = (ssize_t)deskewed->columns + 1;
         }
         box.x += deskewed->page.x;
@@ -6468,21 +6480,26 @@ deskew_image(const Image *image, const double threshold, const bool auto_crop, E
     return cropped;
 }
 
-DEFINE_GVL_STUB4(deskew_image, const Image *, const double, const bool, ExceptionInfo *);
+DEFINE_GVL_STUB5(deskew_image, Image *, const double, const bool, const unsigned long, ExceptionInfo *);
 
 
 /**
  * Straightens an image. A threshold of 40% works for most images.
  *
- * @overload deskew(threshold = 0.40, auto_crop_width = nil)
+ * @overload deskew(threshold = 0.40)
+ *   The image is auto-cropped only if its "deskew:auto-crop" artifact is "true", "yes", "on" or "1".
+ *   @param threshold [Numeric, String] A percentage of QuantumRange. Either a Float between 0 and 1.0,
+ *     inclusive, or a string in the form "NN%" where NN is between 0 and 100.
+ *
+ * @overload deskew(threshold, auto_crop_width)
  *   @param threshold [Numeric, String] A percentage of QuantumRange. Either a Float between 0 and 1.0,
  *     inclusive, or a string in the form "NN%" where NN is between 0 and 100.
  *   @param auto_crop_width [Numeric, Boolean, nil] Specify a value for this argument to cause the deskewed
  *     image to be auto-cropped. A number is the pixel width of the border whose average color is used as
  *     the background (e.g. 40). With true, the image's background color is used. With false or nil, the
- *     image is not cropped. Without this argument, the image is cropped only if its "deskew:auto-crop"
- *     artifact is "true", "yes", "on" or "1".
- *   @return [Magick::Image] a new image
+ *     image is not cropped.
+ *
+ * @return [Magick::Image] a new image
  */
 VALUE
 Image_deskew(int argc, VALUE *argv, VALUE self)
@@ -6535,12 +6552,7 @@ Image_deskew(int argc, VALUE *argv, VALUE self)
         DestroyExceptionInfo(exception);
         rb_raise(rb_eNoMemError, "not enough memory to continue");
     }
-    if (width > 0)
-    {
-        set_border_background_color(clone, width, exception);
-        rm_check_exception(exception, clone, DestroyOnError);
-    }
-    DECLARE_GVL_CALL(call, deskew_image, clone, threshold, auto_crop, exception);
+    DECLARE_GVL_CALL(call, deskew_image, clone, threshold, auto_crop, width, exception);
     new_image = call.read(self).destroy(clone).release(exception).run<Image *>();
     DestroyImage(clone);
     // Do this before a warning is written, since another thread can destroy the image then.

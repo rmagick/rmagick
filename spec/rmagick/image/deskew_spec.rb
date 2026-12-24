@@ -81,6 +81,15 @@ RSpec.describe Magick::Image, '#deskew' do
     expect(result).to eq(cropped)
   end
 
+  it 'takes the deskew:auto-crop artifact "1" as an auto_crop_width of 1' do
+    image = skewed_image('black', 'white')
+    cropped = image.deskew(0.40, 1)
+    expect(cropped).not_to eq(image.deskew(0.40, true))
+
+    image.define('deskew:auto-crop', 1)
+    expect(image.deskew(0.40)).to eq(cropped)
+  end
+
   it 'uses the deskew:auto-crop option that the image was created with' do
     options = proc { |info| info.define('deskew', 'auto-crop', 'true') }
     image = described_class.new(200, 200, &options).composite(skewed_image('white', 'black'), 0, 0, Magick::CopyCompositeOp)
@@ -95,7 +104,7 @@ RSpec.describe Magick::Image, '#deskew' do
   it 'returns a transparent pixel when it auto-crops an image without content' do
     image = described_class.new(50, 50)
     image.page = Magick::Rectangle.new(100, 100, 25, 25)
-    [nil, 'north'].each do |edges|
+    [nil, 'north', 'west'].each do |edges|
       image.define('trim:edges', edges)
       result = image.deskew(0.40, true)
       expect([result.columns, result.rows]).to eq([1, 1])
