@@ -63,22 +63,6 @@ get_writable_info(VALUE self)
     }
 
 /**
- * Return true if the option is one that ImageMagick runs through InterpretImageProperties().
- * The Info has the escaped text of such an option, so that the image gets the text as it is.
- *
- * No Ruby usage (internal function)
- *
- * @param key the option key
- * @return true if ImageMagick interprets the option, otherwise false
- */
-static bool
-is_interpreted_option(const char *key)
-{
-    return rm_strcasecmp(key, "caption") == 0 || rm_strcasecmp(key, "comment") == 0 || rm_strcasecmp(key, "label") == 0;
-}
-
-
-/**
  * Return the value of the specified option.
  *
  * No Ruby usage (internal function)
@@ -98,7 +82,7 @@ get_option(VALUE self, const char *key)
     value = GetImageOption(info, key);
     if (value)
     {
-        return is_interpreted_option(key) ? rm_unescape_property_text(value) : rb_str_new2(value);
+        return rm_is_interpreted_option(key) ? rm_unescape_property_text(value) : rb_str_new2(value);
     }
     return Qnil;
 }
@@ -117,16 +101,14 @@ get_option(VALUE self, const char *key)
 static MagickBooleanType
 set_text_option(Info *info, const char *key, const char *value)
 {
-    if (!is_interpreted_option(key))
+    if (!rm_is_interpreted_option(key))
     {
         return SetImageOption(info, key, value);
     }
 
-    VALUE escaped_buf;
-    char *escaped = ALLOCV_N(char, escaped_buf, 2 * (strlen(value) + 1));
-    rm_escape_property_text(value, escaped);
-    MagickBooleanType okay = SetImageOption(info, key, escaped);
-    ALLOCV_END(escaped_buf);
+    VALUE escaped = rm_escape_property_text(value);
+    MagickBooleanType okay = SetImageOption(info, key, RSTRING_PTR(escaped));
+    RB_GC_GUARD(escaped);
     return okay;
 }
 

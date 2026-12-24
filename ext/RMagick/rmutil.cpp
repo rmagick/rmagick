@@ -191,34 +191,55 @@ rm_strnlen_s(const char *str, size_t strsz)
 
 
 /**
+ * Return true if the option is one that ImageMagick runs through InterpretImageProperties().
+ * The Info has the escaped text of such an option, so that the image gets the text as it is.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param key the option key
+ * @return true if ImageMagick interprets the option, otherwise false
+ */
+bool
+rm_is_interpreted_option(const char *key)
+{
+    return rm_strcasecmp(key, "caption") == 0 || rm_strcasecmp(key, "comment") == 0 || rm_strcasecmp(key, "label") == 0;
+}
+
+
+/**
  * Escape the characters that InterpretImageProperties() interprets, so that it returns the text
  * as it is. The blanks are escaped because it skips those at the beginning of the text.
  *
  * No Ruby usage (internal function)
  *
  * @param text the text
- * @param escaped the buffer for the escaped text, at least twice as long as the text and its NUL
+ * @return the escaped text as a String
  * @see rm_unescape_property_text
  */
-void
-rm_escape_property_text(const char *text, char *escaped)
+VALUE
+rm_escape_property_text(const char *text)
 {
+    VALUE str = rb_str_buf_new(2 * strlen(text));
+    char *escaped = RSTRING_PTR(str);
+
     for (; *text != '\0'; text++)
     {
-        if (*text == '\n' || *text == '\r')
-        {
-            // A backslash before the character itself would remove it.
-            *escaped++ = '\\';
-            *escaped++ = *text == '\n' ? 'n' : 'r';
-            continue;
-        }
-        if (*text == '\\' || *text == '%' || *text == '&' || *text == '@' || isspace((int) ((unsigned char) *text)))
+        char c = *text;
+
+        // A backslash before a line break itself would remove it.
+        if (c == '\n' || c == '\r')
         {
             *escaped++ = '\\';
+            c = c == '\n' ? 'n' : 'r';
         }
-        *escaped++ = *text;
+        else if (c == '\\' || c == '%' || c == '&' || c == '@' || isspace((int) ((unsigned char) c)))
+        {
+            *escaped++ = '\\';
+        }
+        *escaped++ = c;
     }
-    *escaped = '\0';
+    rb_str_set_len(str, escaped - RSTRING_PTR(str));
+    return str;
 }
 
 
@@ -233,7 +254,7 @@ rm_escape_property_text(const char *text, char *escaped)
 VALUE
 rm_unescape_property_text(const char *escaped)
 {
-    VALUE str = rb_str_new2(escaped);
+    VALUE str = rb_str_buf_new(strlen(escaped));
     char *text = RSTRING_PTR(str);
 
     for (; *escaped != '\0'; escaped++)
@@ -1278,31 +1299,57 @@ rm_set_property(Image *image, const char *property, const char *value)
 
 
 /**
- * If a "user" option is present in the Info, assign its value to a "user"
- * artifact in each image.
+ * Assign the value of an option of the Info to an artifact in an image.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param option the option key
+ * @param value the value that the Info has for the option
+ */
+static void
+set_option_artifact(Image *image, const char *option, const char *value)
+{
+    VALUE text = Qnil;
+
+    if (rm_is_interpreted_option(option))
+    {
+        text = rm_unescape_property_text(value);
+        value = RSTRING_PTR(text);
+    }
+
+    MagickBooleanType okay = SetImageArtifact(image, option, value);
+    RB_GC_GUARD(text);
+    if (!okay)
+    {
+        rb_raise(rb_eNoMemError, "not enough memory to continue");
+    }
+}
+
+
+/**
+ * If a "user" option is present in the Info, assign its value to a "user" artifact in each
+ * image. Do the same with the options that ImageMagick interprets, since ImageMagick assigns
+ * the escaped text to the artifacts of the images it makes.
  *
  * No Ruby usage (internal function)
  *
  * @param images a list of images
  * @param info the info
  */
-void rm_set_user_artifact(Image *images, Info *info)
+void rm_set_option_artifacts(Image *images, Info *info)
 {
-    const char *value;
-
-    value = GetImageOption(info, "user");
-    if (value)
+    for (const char *option : { "user", "caption", "comment", "label" })
     {
-        Image *image;
-
-        image = GetFirstImageInList(images);
-        while (image)
+        const char *value = GetImageOption(info, option);
+        if (!value)
         {
-            if (!SetImageArtifact(image, "user", value))
-            {
-                rb_raise(rb_eNoMemError, "not enough memory to continue");
-            }
-            image = GetNextImageInList(image);
+            continue;
+        }
+
+        for (Image *image = GetFirstImageInList(images); image; image = GetNextImageInList(image))
+        {
+            set_option_artifact(image, option, value);
         }
     }
 }
@@ -1463,10 +1510,7 @@ static void copy_options(Image *image, Info *info)
         value = GetImageOption(info, option);
         if (value)
         {
-            if (!SetImageArtifact(image, option, value))
-            {
-                rb_raise(rb_eNoMemError, "not enough memory to continue");
-            }
+            set_option_artifact(image, option, value);
         }
     }
 }

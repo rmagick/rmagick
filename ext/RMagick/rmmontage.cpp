@@ -546,16 +546,11 @@ VALUE
 Montage_title_eq(VALUE self, VALUE title)
 {
     MagickMontage *montage;
-    const char *title_cstr;
 
     montage = get_writable_montage(self);
-    title_cstr = StringValueCStr(title);
-
-    VALUE escaped_buf;
-    char *escaped = ALLOCV_N(char, escaped_buf, 2 * (strlen(title_cstr) + 1));
-    rm_escape_property_text(title_cstr, escaped);
-    magick_clone_string(&montage->info->title, escaped);
-    ALLOCV_END(escaped_buf);
+    VALUE escaped = rm_escape_property_text(StringValueCStr(title));
+    magick_clone_string(&montage->info->title, RSTRING_PTR(escaped));
+    RB_GC_GUARD(escaped);
     return title;
 }
 
