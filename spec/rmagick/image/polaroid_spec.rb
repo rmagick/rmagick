@@ -77,7 +77,10 @@ RSpec.describe Magick::Image, '#polaroid' do
     image = described_class.new(200, 20)
     image['type:features'] = 'liga,' * 201
 
-    expect { image.polaroid }.not_to raise_error
+    [nil, '', "\n"].each do |caption|
+      image['Caption'] = caption
+      expect { image.polaroid }.not_to raise_error
+    end
 
     image['Caption'] = 'x'
     expect { image.polaroid }.to raise_error(ArgumentError, /type:features property must not be longer than 1000 bytes/)

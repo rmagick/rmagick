@@ -12642,20 +12642,20 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
 
 
 /**
- * Get a property that ImageMagick reads to draw the caption of Image#polaroid.
+ * Check the size of a property that ImageMagick reads to draw the caption of Image#polaroid.
  *
  * No Ruby usage (internal function)
  *
  * @param image the image
  * @param property the name of the property
- * @return the value, or NULL if the image does not have the property
  * @throw ArgumentError if the value is too long
  */
-static const char *
-polaroid_property(const Image *image, const char *property)
+static void
+check_polaroid_property(const Image *image, const char *property)
 {
-    // PolaroidImage measures the line from its start again for every character, and
-    // the call cannot be interrupted. The value can come from an image file.
+    // PolaroidImage measures the line from its start again for every character, and parses
+    // the whole "type:features" each time. The call cannot be interrupted, and the value can
+    // come from an image file.
     static const size_t MAX_VALUE_SIZE = 1000;
     const char *value = rm_get_property(image, property);
     size_t size = value ? strlen(value) : 0;
@@ -12665,15 +12665,15 @@ polaroid_property(const Image *image, const char *property)
         rb_raise(rb_eArgError, "the %s property must not be longer than %" RMIuSIZE " bytes (%" RMIuSIZE " bytes given)",
                  property, MAX_VALUE_SIZE, size);
     }
-    return value;
 }
 
 
 /**
  * Produce an image that looks like a Polaroid instant picture. If the image has a "Caption"
  * property, the value is used as a caption. The caption is drawn as it is: a %[...] or %x escape
- * in it is not replaced, and a caption that begins with '@' does not name a file to read. The
- * caption must not be longer than 1000 bytes, and neither must the "type:features" property.
+ * in it is not replaced, and a caption that begins with '@' does not name a file to read. No
+ * caption is drawn if the value is empty or has only line breaks. The caption must not be longer
+ * than 1000 bytes. If a caption is drawn, neither must the "type:features" property.
  *
  * The following annotate attributes control the label rendering:
  * align, decorate, density, encoding, fill, font, font_family, font_stretch, font_style,
@@ -12694,7 +12694,8 @@ polaroid_property(const Image *image, const char *property)
  *   @yieldparam opt [Magick::Image::PolaroidOptions]
  *
  * @return [Magick::Image] a new image
- * @raise [ArgumentError] if the caption or the "type:features" property is longer than 1000 bytes
+ * @raise [ArgumentError] if the caption is longer than 1000 bytes, or if a caption is drawn and
+ *   the "type:features" property is longer than 1000 bytes
  */
 VALUE
 Image_polaroid(int argc, VALUE *argv, VALUE self)
@@ -12724,11 +12725,12 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     TypedData_Get_Struct(options, MagickDraw, &rm_draw_data_type, draw);
 
     image = rm_check_readable(self);
-    caption = polaroid_property(image, "Caption");
+    check_polaroid_property(image, "Caption");
+    caption = rm_get_property(image, "Caption");
     // PolaroidImage uses uninitialized metrics if there is no character to measure.
     if (caption && caption[strspn(caption, "\n")] != '\0')
     {
-        polaroid_property(image, "type:features");
+        check_polaroid_property(image, "type:features");
         escaped = rm_escape_property_text(caption);
     }
 
