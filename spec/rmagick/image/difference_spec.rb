@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tmpdir'
+
 RSpec.describe Magick::Image, '#difference' do
   it 'works' do
     image1 = described_class.read(IMAGES_DIR + '/Button_0.gif').first
@@ -35,5 +37,18 @@ RSpec.describe Magick::Image, '#difference' do
     expect(image1.difference(image2)).to eq(image1.dup.difference(image2))
     expect(image1.mean_error_per_pixel).to eq(0.0)
     expect(image1.properties).not_to have_key("distortion")
+  end
+
+  it 'raises an error when the pixels of an image cannot be read' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'color.png')
+      described_class.new(20, 20, Magick::GradientFill.new(0, 0, 20, 20, 'red', 'blue')).write(path)
+      pinged = described_class.ping(path).first
+      image = described_class.new(20, 20)
+
+      expect { image.difference(pinged) }.to raise_error(RuntimeError, /failed to return a result/)
+      expect { pinged.difference(image) }.to raise_error(RuntimeError, /failed to return a result/)
+      expect { pinged.freeze.difference(image) }.to raise_error(RuntimeError, /failed to return a result/)
+    end
   end
 end

@@ -273,7 +273,6 @@ DEFINE_GVL_STUB2(GetImageClipMask, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB3(ImplodeImage, const Image *, const double, ExceptionInfo *);
 DEFINE_GVL_STUB8(ImportImagePixels, Image *, const ssize_t, const ssize_t, const size_t,const size_t,const char *, const StorageType, const void *);
 DEFINE_GVL_STUB5(IsImageSimilar, const Image *, const Image *, ssize_t *, ssize_t *, ExceptionInfo *);
-DEFINE_GVL_STUB2(IsImagesEqual, Image *, const Image *);
 DEFINE_GVL_STUB5(LevelColorsImageChannel, Image *, const ChannelType, const MagickPixelPacket *, const MagickPixelPacket *, const MagickBooleanType);
 DEFINE_GVL_STUB2(LevelImage, Image *, const char *);
 DEFINE_GVL_STUB5(LevelImageChannel, Image *, const ChannelType, const double, const double, const double);
@@ -4046,6 +4045,7 @@ Image_compare_channel(int argc, VALUE *argv, VALUE self)
     set_optional_arguments(masked, artifacts, exception);
     DECLARE_GVL_CALL(call, CompareImages, masked, r_image, metric_type, &distortion, exception);
     difference_image = call.read(self).destroy(masked).read(ref).release(exception).run<Image *>();
+    CHANGE_RESULT_CHANNEL_MASK(difference_image);
     END_CHANNEL_CLONE(masked);
 #else
     clone = shallow_clone(image, exception);
@@ -6627,6 +6627,41 @@ Image_destroyed_q(VALUE self)
 }
 
 
+#if defined(IMAGEMAGICK_6)
+/**
+ * Store the errors of the comparison in the image.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param reference the image to compare with
+ * @return MagickFalse if the pixels of an image cannot be read
+ */
+static MagickBooleanType
+compare_errors(Image *image, const Image *reference)
+{
+    const Image *images[] = { image, reference };
+
+    // IsImagesEqual reports that the images are equal if it cannot read the pixels.
+    for (const Image *source : images)
+    {
+        CacheView *view = AcquireVirtualCacheView(source, &image->exception);
+        bool readable = GetCacheViewVirtualPixels(view, 0, 0, 1, 1, &image->exception) != NULL;
+        DestroyCacheView(view);
+        if (!readable)
+        {
+            return MagickFalse;
+        }
+    }
+
+    IsImagesEqual(image, reference);
+    return MagickTrue;
+}
+
+DEFINE_GVL_STUB2(compare_errors, Image *, const Image *);
+#endif
+
+
 /**
  * Compares two images and computes statistics about their difference.
  *
@@ -6651,6 +6686,7 @@ Image_difference(VALUE self, VALUE other)
     Image *image2;
     double mean, nmean, nmax;
     bool frozen;
+    MagickBooleanType okay;
     ExceptionInfo *exception;
 #if defined(IMAGEMAGICK_7)
     double distortion;
@@ -6676,7 +6712,7 @@ Image_difference(VALUE self, VALUE other)
         // CloneImage passes on what is left in the exception of the image.
         ClearMagickException(&target->exception);
     }
-    DECLARE_GVL_CALL(call, IsImagesEqual, target, image2);
+    DECLARE_GVL_CALL(call, compare_errors, target, image2);
 #endif
     if (frozen)
     {
@@ -6686,7 +6722,7 @@ Image_difference(VALUE self, VALUE other)
     {
         call.update(self);
     }
-    call.read(other).release(exception).run<void>();
+    okay = call.read(other).release(exception).run<MagickBooleanType>();
 #if defined(IMAGEMAGICK_7)
     rm_check_exception(exception, target, frozen ? DestroyOnError : RetainOnError);
     DestroyExceptionInfo(exception);
@@ -6701,6 +6737,10 @@ Image_difference(VALUE self, VALUE other)
     if (frozen)
     {
         DestroyImage(target);
+    }
+    if (!okay)
+    {
+        rm_ensure_result(NULL);
     }
 
     return rb_ary_new3(3, rb_float_new(mean), rb_float_new(nmean), rb_float_new(nmax));
@@ -7272,6 +7312,7 @@ Image_distortion_channel(int argc, VALUE *argv, VALUE self)
     MetricType metric;
     VALUE rec;
     double distortion;
+    MagickBooleanType okay;
 #if defined(IMAGEMAGICK_6)
     Image *clone;
 #endif
@@ -7295,18 +7336,23 @@ Image_distortion_channel(int argc, VALUE *argv, VALUE self)
 #if defined(IMAGEMAGICK_7)
     BEGIN_CHANNEL_CLONE(masked, image, channels);
     DECLARE_GVL_CALL(call, GetImageDistortion, masked, reconstruct, metric, &distortion, exception);
-    call.read(self).destroy(masked).read(rec).release(exception).run<void>();
+    okay = call.read(self).destroy(masked).read(rec).release(exception).run<MagickBooleanType>();
     END_CHANNEL_CLONE(masked);
 #else
     clone = shallow_clone(image, exception);
     DECLARE_GVL_CALL(call, GetImageChannelDistortion, clone, reconstruct, channels, metric, &distortion, exception);
-    call.read(self).destroy(clone).read(rec).release(exception).run<void>();
+    okay = call.read(self).destroy(clone).read(rec).release(exception).run<MagickBooleanType>();
     DestroyImage(clone);
 #endif
 
     CHECK_EXCEPTION();
 
     DestroyExceptionInfo(exception);
+
+    if (!okay)
+    {
+        rm_ensure_result(NULL);
+    }
 
     RB_GC_GUARD(rec);
 
