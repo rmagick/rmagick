@@ -70,6 +70,36 @@ RSpec.describe Magick::Image, '#composite_tiled' do
     expect(image.negate.pixel_color(0, 0)).to eq(Magick::Pixel.from_color('black'))
   end
 
+  # Another thread can destroy an image while BlurCompositeOp writes its warning.
+  # Only valgrind or AddressSanitizer sees a read of the freed image.
+  it 'does not read the overlay that a warning lets another thread destroy' do
+    verbose = $VERBOSE
+    image = described_class.new(60, 60)
+    overlay = described_class.new(30, 30)
+    allow(Warning).to receive(:warn) { |message| overlay.destroy! if message.to_s.include?('RMagick') }
+    $VERBOSE = true
+
+    image.composite_tiled(overlay, Magick::BlurCompositeOp)
+
+    expect(overlay).to be_destroyed
+  ensure
+    $VERBOSE = verbose
+  end
+
+  it 'does not read the receiver that a warning lets another thread destroy' do
+    verbose = $VERBOSE
+    image = described_class.new(60, 60)
+    overlay = described_class.new(30, 30)
+    allow(Warning).to receive(:warn) { |message| image.destroy! if message.to_s.include?('RMagick') }
+    $VERBOSE = true
+
+    image.composite_tiled!(overlay, Magick::BlurCompositeOp)
+
+    expect(image).to be_destroyed
+  ensure
+    $VERBOSE = verbose
+  end
+
   it 'does not change a frozen overlay' do
     image = described_class.new(20, 20)
     overlay = described_class.new(5, 5).freeze

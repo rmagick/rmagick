@@ -4775,14 +4775,20 @@ composite_tiled(int bang, int argc, VALUE *argv, VALUE self)
     status = MagickTrue;
     columns = comp_image->columns;
 
+    // Writing a warning can let another thread destroy the images, so read the
+    // sizes that the loop needs before the first composite can warn.
+    unsigned long comp_rows = comp_image->rows;
+    unsigned long image_columns = image->columns;
+    unsigned long image_rows = image->rows;
+
 #if defined(IMAGEMAGICK_7)
     exception = AcquireExceptionInfo();
 #endif
 
     // Tile
-    for (y = 0; y < (long) image->rows; y += comp_image->rows)
+    for (y = 0; y < (long) image_rows; y += comp_rows)
     {
-        for (x = 0; status == MagickTrue && x < (long) image->columns; x += columns)
+        for (x = 0; status == MagickTrue && x < (long) image_columns; x += columns)
         {
 #if defined(IMAGEMAGICK_7)
             BEGIN_CHANNEL_MASK(image, channels);
