@@ -100,7 +100,6 @@ DEFINE_GVL_STUB3(ChopImage, const Image *, const RectangleInfo *, ExceptionInfo 
 DEFINE_GVL_STUB3(ColorMatrixImage, const Image *, const KernelInfo *, ExceptionInfo *);
 DEFINE_GVL_STUB3(CropImage, const Image *, const RectangleInfo *, ExceptionInfo *);
 DEFINE_GVL_STUB3(DecipherImage, Image *, const char *, ExceptionInfo *);
-DEFINE_GVL_STUB3(DeskewImage, const Image *, const double, ExceptionInfo *);
 DEFINE_GVL_STUB2(DespeckleImage, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB6(DistortImage, const Image *, DistortMethod, const size_t, const double *, MagickBooleanType, ExceptionInfo *);
 DEFINE_GVL_STUB3(EdgeImage, const Image *, const double, ExceptionInfo *);
@@ -6404,6 +6403,52 @@ set_border_background_color(Image *image, unsigned long width, ExceptionInfo *ex
 
 
 /**
+ * Straighten an image, and crop it to its contents if auto_crop is true. DeskewImage can crop too,
+ * but it takes the box, which is relative to the pixels, as one relative to the page.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image, without the "deskew:auto-crop" artifact
+ * @param threshold the threshold
+ * @param auto_crop whether to crop the image
+ * @param exception the exception info
+ * @return a new image, or NULL
+ */
+static Image *
+deskew_image(const Image *image, const double threshold, const bool auto_crop, ExceptionInfo *exception)
+{
+    Image *deskewed, *median, *cropped = NULL;
+
+    deskewed = DeskewImage(image, threshold, exception);
+    if (!auto_crop || !deskewed)
+    {
+        return deskewed;
+    }
+
+    median = StatisticImage(deskewed, MedianStatistic, 3, 3, exception);
+    if (median)
+    {
+        RectangleInfo box = GetImageBoundingBox(median, exception);
+        DestroyImage(median);
+
+        box.x += deskewed->page.x;
+        box.y += deskewed->page.y;
+        if (box.width == 0 || box.height == 0)
+        {
+            // Move the box out of the image, for CropImage to return a transparent pixel.
+            box.x++;
+        }
+        cropped = CropImage(deskewed, &box, exception);
+    }
+    DestroyImage(deskewed);
+
+    return cropped;
+}
+
+DEFINE_GVL_STUB4(deskew_image, const Image *, const double, const bool, ExceptionInfo *);
+
+
+/**
  * Straightens an image. A threshold of 40% works for most images.
  *
  * @overload deskew(threshold = 0.40, auto_crop_width = nil)
@@ -6422,6 +6467,7 @@ Image_deskew(int argc, VALUE *argv, VALUE self)
     double threshold = 40.0 * QuantumRange / 100.0;
     bool auto_crop = false;
     unsigned long width = 0;
+    const char *artifact;
     ExceptionInfo *exception;
 
     image = rm_check_readable(self);
@@ -6448,25 +6494,29 @@ Image_deskew(int argc, VALUE *argv, VALUE self)
     }
 
     image = rm_check_readable(self);
+    artifact = GetImageArtifact(image, "deskew:auto-crop");
+    if (!auto_crop && IsStringTrue(artifact))
+    {
+        auto_crop = true;
+        width = strtoul(artifact, NULL, 10);
+    }
+
     exception = AcquireExceptionInfo();
     clone = shallow_clone(image, exception);
-    if (auto_crop)
+    (void) DeleteImageArtifact(clone, "deskew:auto-crop");
+    if (width > 0)
     {
-        if (!SetImageArtifact(clone, "deskew:auto-crop", "true"))
-        {
-            DestroyImage(clone);
-            DestroyExceptionInfo(exception);
-            rb_raise(rb_eNoMemError, "not enough memory to continue");
-        }
-        if (width > 0)
-        {
-            set_border_background_color(clone, width, exception);
-            rm_check_exception(exception, clone, DestroyOnError);
-        }
+        set_border_background_color(clone, width, exception);
+        rm_check_exception(exception, clone, DestroyOnError);
     }
-    DECLARE_GVL_CALL(call, DeskewImage, clone, threshold, exception);
+    DECLARE_GVL_CALL(call, deskew_image, clone, threshold, auto_crop, exception);
     new_image = call.read(self).destroy(clone).release(exception).run<Image *>();
     DestroyImage(clone);
+    // Do this before a warning is written, since another thread can destroy the image then.
+    if (artifact && new_image)
+    {
+        (void) SetImageArtifact(new_image, "deskew:auto-crop", artifact);
+    }
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
 
