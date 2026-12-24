@@ -15124,7 +15124,8 @@ get_stored_property(const Image *image, const char *property)
  * and the associated value is the property value.
  *
  * ImageMagick 6 evaluates a property name that begins with "fx:", in upper or lower case, as an
- * expression, so RMagick removes such a property when it reads an image with ImageMagick 6.
+ * expression. With ImageMagick 6, RMagick removes such properties when it reads an image, and when
+ * Image#[] gets a name that begins with "xmp:".
  *
  * @overload properties
  *   @return [Hash<String, String>] the properties

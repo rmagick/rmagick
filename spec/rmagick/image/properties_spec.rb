@@ -40,9 +40,10 @@ RSpec.describe Magick::Image, '#properties' do
     let(:imagemagick6) { Magick::IMAGEMAGICK_VERSION.start_with?("6.") }
 
     it "does not return the name on ImageMagick 6" do
+      properties = { "fx:1+1" => "str_1", "FX:2+2" => "str_2", "fx" => "str_3", "comment" => "str_4", "label" => "str_5" }
       image = described_class.new(20, 20)
       image.format = "MIFF"
-      ["fx:1+1", "FX:2+2", "fx", "comment", "label"].each { |name| image[name] = "str" }
+      properties.each { |name, value| image[name] = value }
 
       blob = Magick::ImageList.new.push(image, image.copy).to_blob
       images = described_class.from_blob(blob) + described_class.read_inline([blob].pack("m0"))
@@ -54,9 +55,8 @@ RSpec.describe Magick::Image, '#properties' do
       end
       expect(images.size).to eq(10)
 
-      expected = image.properties.transform_values { "str" }
-      expected = expected.except("fx:1+1", "FX:2+2") if imagemagick6
-      expect(images.map { |result| result.properties.slice(*image.properties.keys) }).to all(eq(expected))
+      expected = imagemagick6 ? properties.except("fx:1+1", "FX:2+2") : properties
+      expect(images.map { |result| result.properties.slice(*properties.keys) }).to all(eq(expected))
     end
 
     it "does not return the name from an XMP profile on ImageMagick 6" do
@@ -67,9 +67,11 @@ RSpec.describe Magick::Image, '#properties' do
         </rdf:RDF></x:xmpmeta>
       XMP
 
+      expected = imagemagick6 ? { "xmp:Rating" => "5" } : { "fx:1+1" => "str", "xmp:Rating" => "5" }
       expect(image["xmp:Rating"]).to eq("5")
+      expect(image.properties).to eq(expected)
       expect(image["xmp:Label"]).to be(nil)
-      expect(image.properties).to eq(imagemagick6 ? { "xmp:Rating" => "5" } : { "fx:1+1" => "str", "xmp:Rating" => "5" })
+      expect(image.properties).to eq(expected)
     end
   end
 
