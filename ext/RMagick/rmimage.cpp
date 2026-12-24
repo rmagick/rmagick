@@ -18310,6 +18310,7 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
 #if defined(IMAGEMAGICK_7)
     const Quantum *p;
     Quantum *q;
+    bool has_alpha;
 #else
     const PixelPacket *p;
     PixelPacket *q;
@@ -18357,8 +18358,8 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
     // transparency to complete transparency. rate == 0.0 -> no change.
     if (rate > 0.0)
     {
-        max_rows = (long)((double)image->rows) / (3.0 * rate);
-        max_rows = (long)min((unsigned long)max_rows, image->rows);
+        double rows = (double)image->rows;
+        max_rows = (long)max(min(rows / (3.0 * rate), rows), 1.0);
 #if defined(IMAGEMAGICK_7)
         step =  (QuantumRange - initial) / max_rows;
 #else
@@ -18383,10 +18384,15 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
     }
 
 
-    geometry.x = 0;
-    geometry.y = 0;
-    geometry.width = image->columns;
+    // Do not use image from here on, since another thread can destroy it while a warning is written.
+    // CropImage takes an offset on the page.
+    geometry.x = flip_image->page.x;
+    geometry.y = flip_image->page.y;
+    geometry.width = flip_image->columns;
     geometry.height = max_rows;
+#if defined(IMAGEMAGICK_7)
+    has_alpha = flip_image->alpha_trait != UndefinedPixelTrait;
+#endif
     DECLARE_GVL_CALL(crop_call, CropImage, flip_image, &geometry, exception);
     reflection = crop_call.read(self).destroy(flip_image).release(exception).run<Image *>();
     DestroyImage(flip_image);
@@ -18415,7 +18421,7 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
 #endif
     opacity = initial;
 
-    for (y = 0; y < max_rows; y++)
+    for (y = 0; y < (long) reflection->rows; y++)
     {
 #if defined(IMAGEMAGICK_7)
         if (opacity > QuantumRange)
@@ -18429,7 +18435,7 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
         }
 #endif
 
-        DECLARE_GVL_CALL(pixels_call, GetVirtualPixels, reflection, 0, y, image->columns, 1, exception);
+        DECLARE_GVL_CALL(pixels_call, GetVirtualPixels, reflection, 0, y, reflection->columns, 1, exception);
         p = pixels_call.read(self).keep_thread().destroy(reflection).release(exception).run<decltype(p)>();
         rm_check_exception(exception, reflection, DestroyOnError);
         if (!p)
@@ -18438,7 +18444,7 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
             goto error;
         }
 
-        q = QueueAuthenticPixels(reflection, 0, y, image->columns, 1, exception);
+        q = QueueAuthenticPixels(reflection, 0, y, reflection->columns, 1, exception);
 
         rm_check_exception(exception, reflection, DestroyOnError);
         if (!q)
@@ -18447,12 +18453,15 @@ Image_wet_floor(int argc, VALUE *argv, VALUE self)
             goto error;
         }
 
-        for (x = 0; x < (long) image->columns; x++)
+        for (x = 0; x < (long) reflection->columns; x++)
         {
             // Never make a pixel *less* transparent than it already is.
 #if defined(IMAGEMAGICK_7)
+            // ActivateAlphaChannel does not set the alpha of an image that had none.
+            const Quantum alpha = has_alpha ? GetPixelAlpha(reflection, q) : OpaqueAlpha;
+
             *q = *p;
-            SetPixelAlpha(reflection, min(GetPixelAlpha(image, q), QuantumRange - (Quantum)opacity), q);
+            SetPixelAlpha(reflection, min(alpha, QuantumRange - (Quantum)opacity), q);
 
             p += GetPixelChannels(reflection);
             q += GetPixelChannels(reflection);
