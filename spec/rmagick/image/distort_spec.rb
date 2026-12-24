@@ -58,4 +58,12 @@ RSpec.describe Magick::Image, '#distort' do
     expect { image.distort(Magick::ScaleRotateTranslateDistortion, [0]) { |options| options.define("distort:scale\0x", 2) } }
       .to raise_error(ArgumentError, 'string contains null byte')
   end
+
+  # Regression: ImageMagick returns no image for a size of 0, and no exception. The call crashed with a block.
+  it 'raises an error when a call with a block has no result' do
+    image = described_class.new(10, 10)
+
+    expect { image.distort(Magick::ResizeDistortion, [0, 0]) { |options| options.define('distort:scale', 1) } }
+      .to raise_error(RuntimeError, /failed to return a result/)
+  end
 end
