@@ -51,6 +51,19 @@ RSpec.describe Magick::Image, '#resize_to_fill' do
     expect(changed.rows).to eq(100)
   end
 
+  # Regression: this returned a smaller or a transparent image.
+  it 'gets the same pixels from a cropped image as from one without a page offset' do
+    image = described_class.new(600, 60, Magick::GradientFill.new(0, 0, 600, 60, 'red', 'blue'))
+
+    # The last one is resized after a part of it is cropped.
+    [[[20, 10, 30, 36], [10, 10]], [[20, 10, 30, 36], [20, 36]], [[50, 20, 500, 10], [100, 100]]].each do |area, size|
+      result = image.crop(*area).resize_to_fill(*size)
+
+      expect([result.columns, result.rows]).to eq(size)
+      expect(result.export_pixels).to eq(image.crop(*area, true).resize_to_fill(*size).export_pixels)
+    end
+  end
+
   # Regression: the whole image was enlarged before it was cropped, so a PNG of
   # 1x1000 pixels took 2 GB and half a minute to become 400x400.
   it 'does not enlarge a long and thin image to more than 10 times the pixels of the result' do
