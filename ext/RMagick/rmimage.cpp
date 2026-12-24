@@ -84,6 +84,10 @@ const rb_data_type_t rm_image_data_type = {
 
 static const char *BlackPointCompensationKey = "PROFILE:black-point-compensation";
 
+// PolaroidImage measures the line from its start again for every character, and
+// the call cannot be interrupted. The caption can come from an image file.
+static const size_t MAX_POLAROID_CAPTION_SIZE = 1000;
+
 
 DEFINE_GVL_STUB4(AdaptiveBlurImage, const Image *, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB4(AdaptiveResizeImage, const Image *, const size_t, const size_t, ExceptionInfo *);
@@ -12644,7 +12648,8 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
 /**
  * Produce an image that looks like a Polaroid instant picture. If the image has a "Caption"
  * property, the value is used as a caption. The caption is drawn as it is: a %[...] or %x escape
- * in it is not replaced, and a caption that begins with '@' does not name a file to read.
+ * in it is not replaced, and a caption that begins with '@' does not name a file to read. The
+ * caption must not be longer than 1000 bytes.
  *
  * The following annotate attributes control the label rendering:
  * align, decorate, density, encoding, fill, font, font_family, font_stretch, font_style,
@@ -12665,6 +12670,7 @@ Image_pixel_interpolation_method_eq(VALUE self, VALUE method)
  *   @yieldparam opt [Magick::Image::PolaroidOptions]
  *
  * @return [Magick::Image] a new image
+ * @raise [ArgumentError] if the caption is longer than 1000 bytes
  */
 VALUE
 Image_polaroid(int argc, VALUE *argv, VALUE self)
@@ -12697,6 +12703,13 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     caption = rm_get_property(image, "Caption");
     if (caption)
     {
+        size_t size = strlen(caption);
+
+        if (size > MAX_POLAROID_CAPTION_SIZE)
+        {
+            rb_raise(rb_eArgError, "the caption must not be longer than %lu bytes (%lu bytes given)",
+                     (unsigned long)MAX_POLAROID_CAPTION_SIZE, (unsigned long)size);
+        }
         escaped = rm_escape_property_text(caption);
     }
 

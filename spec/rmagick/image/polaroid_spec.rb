@@ -55,6 +55,18 @@ RSpec.describe Magick::Image, '#polaroid' do
     expect(image['Caption']).to eq('100% \\ R&D user@example.com')
   end
 
+  it 'raises an error if the Caption property is longer than 1000 bytes' do
+    image = described_class.new(200, 20)
+
+    image['Caption'] = 'x' * 1000
+    expect(image.polaroid(0).rows).to be > image.rows
+
+    ['x' * 1001, "\u3042" * 334].each do |caption|
+      image['Caption'] = caption
+      expect { image.polaroid }.to raise_error(ArgumentError, /must not be longer than 1000 bytes/)
+    end
+  end
+
   it "draws a Caption property that the options block sets" do
     image = described_class.new(200, 20)
     result = image.polaroid(0) { |_options| image['Caption'] = '%[fx:1+1]' }
