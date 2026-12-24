@@ -13878,10 +13878,10 @@ Image_read_inline(VALUE self ATTRIBUTE_UNUSED, VALUE content)
 static void
 delete_fx_properties(Image *images ATTRIBUTE_UNUSED)
 {
-#if !defined(IMAGEMAGICK_7)
+#if defined(IMAGEMAGICK_6)
     // ImageMagick 6 evaluates such a name every time the property is read, even if the image
-    // has a value for it. The PNG and MIFF encoders read all the properties, so a name such as
-    // "fx:while(1,1)" in an image file would keep them busy for good.
+    // has a value for it. Some encoders, such as PNG and MIFF, read all the properties, so a
+    // name such as "fx:while(1,1)" would keep them busy for good.
     for (Image *image = images; image; image = GetNextImageInList(image))
     {
         const char *property;
@@ -15123,8 +15123,8 @@ get_stored_property(const Image *image, const char *property)
  * properties returns a hash with one element for each property. The hash key is the property name
  * and the associated value is the property value.
  *
- * ImageMagick 6 evaluates a property name that begins with "fx:" as an expression, so RMagick
- * removes such a property when it reads an image with ImageMagick 6.
+ * ImageMagick 6 evaluates a property name that begins with "fx:", in upper or lower case, as an
+ * expression, so RMagick removes such a property when it reads an image with ImageMagick 6.
  *
  * @overload properties
  *   @return [Hash<String, String>] the properties
