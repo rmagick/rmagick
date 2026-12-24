@@ -14,4 +14,16 @@ RSpec.describe Magick::Image, '#excerpt' do
     expect(image2.columns).to eq(50)
     expect(image2.rows).to eq(100)
   end
+
+  # Regression: ImageMagick read outside of the pixels of the image for a height of 0.
+  it 'raises ArgumentError unless the width and height are positive' do
+    image = described_class.new(20, 20)
+    original = image.copy
+
+    [[5, 0], [0, 5], [5, -1], [-1, 5]].each do |width, height|
+      expect { image.excerpt(15, 0, width, height) }.to raise_error(ArgumentError, /#{width}x#{height}/)
+      expect { image.excerpt!(15, 0, width, height) }.to raise_error(ArgumentError, /#{width}x#{height}/)
+    end
+    expect(image).to eq(original)
+  end
 end

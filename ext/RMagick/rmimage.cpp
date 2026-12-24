@@ -7660,8 +7660,8 @@ Image_erase_bang(VALUE self)
  * @param self this object
  * @param x the x position for the start of the rectangle
  * @param y the y position for the start of the rectangle
- * @param width the width of the rectancle
- * @param height the height of the rectangle
+ * @param width the width of the rectangle, > 0
+ * @param height the height of the rectangle, > 0
  * @return self if bang, otherwise a new image
  * @see Image_excerpt
  * @see Image_excerpt_bang
@@ -7673,15 +7673,25 @@ excerpt(int bang, VALUE self, VALUE x, VALUE y, VALUE width, VALUE height)
 {
     Image *image, *new_image;
     RectangleInfo rect;
+    long columns, rows;
     ExceptionInfo *exception;
 
     memset(&rect, '\0', sizeof(rect));
     rect.x = NUM2LONG(x);
     rect.y = NUM2LONG(y);
-    rect.width = NUM2ULONG(width);
-    rect.height = NUM2ULONG(height);
+    columns = NUM2LONG(width);
+    rows = NUM2LONG(height);
 
     image = bang ? rm_check_frozen(self) : rm_check_readable(self);
+
+    // For a height of 0, ImageMagick clones the image in its full size, and reads outside of the
+    // pixels when it fills the clone. It refuses a width of 0 and a negative size by itself.
+    if (columns <= 0 || rows <= 0)
+    {
+        rb_raise(rb_eArgError, "width and height must be > 0 (%ldx%ld given)", columns, rows);
+    }
+    rect.width = (size_t)columns;
+    rect.height = (size_t)rows;
 
     exception = AcquireExceptionInfo();
     DECLARE_GVL_CALL(call, ExcerptImage, image, &rect, exception);
@@ -7709,9 +7719,10 @@ excerpt(int bang, VALUE self, VALUE x, VALUE y, VALUE width, VALUE height)
  *
  * @param x [Numeric] the x position for the start of the rectangle
  * @param y [Numeric] the y position for the start of the rectangle
- * @param width [Numeric] the width of the rectancle
- * @param height [Numeric] the height of the rectangle
+ * @param width [Numeric] the width of the rectangle, > 0
+ * @param height [Numeric] the height of the rectangle, > 0
  * @return [Magick::Image] a new image
+ * @raise [ArgumentError] if the width or height is not positive
  * @see Image#excerpt!
  * @see Image#crop
  * @see Image#crop!
@@ -7734,9 +7745,10 @@ Image_excerpt(VALUE self, VALUE x, VALUE y, VALUE width, VALUE height)
  *
  * @param x [Numeric] the x position for the start of the rectangle
  * @param y [Numeric] the y position for the start of the rectangle
- * @param width [Numeric] the width of the rectancle
- * @param height [Numeric] the height of the rectangle
+ * @param width [Numeric] the width of the rectangle, > 0
+ * @param height [Numeric] the height of the rectangle, > 0
  * @return [Magick::Image] self
+ * @raise [ArgumentError] if the width or height is not positive
  * @see Image#excerpt
  * @see Image#crop
  * @see Image#crop!
