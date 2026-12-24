@@ -13430,6 +13430,55 @@ file_arg_rescue(VALUE arg, VALUE raised_exc ATTRIBUTE_UNUSED)
 typedef GVL_STRUCT_TYPE(PingImage) GVL_STRUCT_TYPE(rd_image);
 
 /**
+ * Fill in the parts that a pinged palette image can lack. Without them, functions of ImageMagick
+ * such as GetImageDepth and GetNumberColors crash.
+ *
+ * No Ruby usage (internal function)
+ *
+ * Notes:
+ *   - The TGA and XWD readers set the number of colors, but return before they read the colormap.
+ *   - Some readers of ImageMagick 6 change the storage class after they open the pixel cache, so
+ *     the cache has no indexes.
+ *
+ * @param images the images that ImageMagick returned, or NULL
+ */
+static void
+complete_pinged_images(Image *images)
+{
+    for (Image *image = images; image; image = GetNextImageInList(image))
+    {
+        if (image->storage_class == PseudoClass && !image->colormap)
+        {
+#if defined(IMAGEMAGICK_7)
+            ExceptionInfo *exception = AcquireExceptionInfo();
+            AcquireImageColormap(image, image->colors, exception);
+            rm_check_exception(exception, images, DestroyOnError);
+            DestroyExceptionInfo(exception);
+#else
+            AcquireImageColormap(image, image->colors);
+            rm_check_image_exception(images, DestroyOnError);
+#endif
+
+            // The real colors are unknown. These 8-bit grays give the depth that most of the files have.
+            for (size_t i = 0; i < image->colors; i++)
+            {
+                PixelColor *color = &image->colormap[i];
+                color->red = color->green = color->blue = (Quantum)(i % 256 * (QuantumRange / 255));
+            }
+        }
+
+#if !defined(IMAGEMAGICK_7)
+        if (GetImagePixelCacheType(image) == PingCache)
+        {
+            SetImageStorageClass(image, image->storage_class);
+            rm_check_image_exception(images, DestroyOnError);
+        }
+#endif
+    }
+}
+
+
+/**
  * Transform arguments, call either ReadImage or PingImage.
  *
  * No Ruby usage (internal function)
@@ -13599,6 +13648,7 @@ rd_image(VALUE klass ATTRIBUTE_UNUSED, VALUE file, gvl_function_t fp)
     DestroyExceptionInfo(exception);
 
     rm_ensure_result(images);
+    complete_pinged_images(images);
 
     rm_set_option_artifacts(images, info);
 
