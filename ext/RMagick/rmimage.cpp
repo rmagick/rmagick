@@ -13652,7 +13652,10 @@ rd_image(VALUE klass ATTRIBUTE_UNUSED, VALUE file, gvl_function_t fp)
     DestroyExceptionInfo(exception);
 
     rm_ensure_result(images);
-    complete_pinged_images(images);
+    if (fp == GVL_FUNC(PingImage))
+    {
+        complete_pinged_images(images);
+    }
 
     rm_set_option_artifacts(images, info);
 

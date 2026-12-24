@@ -41,8 +41,10 @@ RSpec.describe Magick::Image, '#ping' do
       source.write(path)
       image = described_class.ping(path).first
 
+      expect(image.class_type).to eq(Magick::PseudoClass)
       expect(image.number_colors).to be_kind_of(Integer)
       expect(image.total_colors).to be_kind_of(Integer)
+      expect(image.unique_colors).to be_instance_of(described_class)
       expect(image.sample(8, 6).columns).to eq(8)
     end
   end
