@@ -324,6 +324,16 @@
         before calling <code>annotate</code>, or within <code>annotate</code>'s optional <span class="arg">additional parameters</span> block.
       </p>
 
+      <p>
+        If the image has a page offset, for example because it was cropped, trimmed, or rotated before, the rectangle is relative to the upper-left corner of
+        the page, not of the image. If both <span class="arg">width</span> and <span class="arg">height</span> are 0 and the page has a size, the rectangle is
+        the size of the page. With a <code>gravity</code> on the right or bottom side, the text is not at the correct position of the page either, because
+        ImageMagick applies the page offset in the opposite direction. The part of the text that is outside of the image is not drawn. To position the text
+        relative to the image, reset the page before calling <code>annotate</code>.
+      </p>
+
+      <pre class="language-ruby">img.page = Magick::Rectangle.new(0, 0, 0, 0)</pre>
+
       <p><em>Note</em>: all of the <code>annotate</code> attributes are set-only.</p>
 
       <h4>Arguments</h4>
@@ -2480,6 +2490,12 @@ draw.stroke_opacity('40%')
         <a href="#font">font</a>, <a href="#font_family">font_family</a>, <a href="#font_stretch">font_stretch</a>, <a href="#font_style">font_style</a>, and
         <a href="#font_weight">font_weight</a> methods. Specify the text attributes with the <a href="#text_align">text_align</a>,
         <a href="#text_anchor">text_anchor</a>, <a href="#text_antialias">text_antialias</a>, and <a href="#text_undercolor">text_undercolor</a> methods.
+      </p>
+
+      <p>
+        If the image has a page offset, for example because it was cropped, trimmed, or rotated before, the text position is relative to the upper-left corner
+        of the page, not of the image. The position of the other primitives is always relative to the image. See <a href="#annotate">annotate</a> for how to
+        reset the page.
       </p>
 
       <p>

@@ -674,6 +674,7 @@ module Magick
     end
 
     # Draw text at position x,y. Add quotes to text that is not already quoted.
+    # If the image has a page offset, the position is relative to the page, not to the image.
     def text(x, y, text)
       text = to_string(text)
       Kernel.raise ArgumentError, 'missing text argument' if text.empty?
