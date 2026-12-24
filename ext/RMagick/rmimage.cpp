@@ -7660,8 +7660,8 @@ Image_erase_bang(VALUE self)
  * @param self this object
  * @param x the x position for the start of the rectangle
  * @param y the y position for the start of the rectangle
- * @param width the width of the rectancle
- * @param height the height of the rectangle
+ * @param width the width of the rectangle, > 0
+ * @param height the height of the rectangle, > 0
  * @return self if bang, otherwise a new image
  * @see Image_excerpt
  * @see Image_excerpt_bang
@@ -7685,14 +7685,13 @@ excerpt(int bang, VALUE self, VALUE x, VALUE y, VALUE width, VALUE height)
     image = bang ? rm_check_frozen(self) : rm_check_readable(self);
 
     // For a height of 0, ImageMagick clones the image in its full size, and reads outside of the
-    // pixels when it fills the clone.
+    // pixels when it fills the clone. It refuses a width of 0 and a negative size by itself.
     if (columns <= 0 || rows <= 0)
     {
-        rb_raise(rb_eArgError, "invalid excerpt geometry %ldx%ld+%" RMIdSIZE "+%" RMIdSIZE "",
-                 columns, rows, rect.x, rect.y);
+        rb_raise(rb_eArgError, "width and height must be > 0 (%ldx%ld given)", columns, rows);
     }
-    rect.width = columns;
-    rect.height = rows;
+    rect.width = (size_t)columns;
+    rect.height = (size_t)rows;
 
     exception = AcquireExceptionInfo();
     DECLARE_GVL_CALL(call, ExcerptImage, image, &rect, exception);
