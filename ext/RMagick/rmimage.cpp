@@ -482,22 +482,22 @@ set_optional_arguments(Image *clone, VALUE artifacts, ExceptionInfo *exception, 
 /**
  * Give the result of a call the artifacts of the image it was called on back,
  * so that the options of the block are not kept on the result. If that fails,
- * free the result and raise. ImageMagick can return no image without an
- * exception. Raise then, too.
+ * free the result and the exception, and raise.
  *
  * No Ruby usage (internal function)
  *
- * @param result the image that the method returns
+ * @param result the image that the method returns, or NULL
  * @param image the image that the method was called on
  * @param artifacts the result of rm_get_optional_arguments
+ * @param exception the exception of the call
  */
 static void
-restore_optional_arguments(Image *result, Image *image, VALUE artifacts)
+restore_optional_arguments(Image *result, Image *image, VALUE artifacts, ExceptionInfo *exception)
 {
-    rm_ensure_result(result);
-    if (!rm_restore_optional_arguments(result, image, artifacts))
+    if (result && !rm_restore_optional_arguments(result, image, artifacts))
     {
         DestroyImage(result);
+        DestroyExceptionInfo(exception);
         rb_raise(rb_eNoMemError, "not enough memory to continue");
     }
 }
@@ -4020,9 +4020,10 @@ Image_compare_channel(int argc, VALUE *argv, VALUE self)
     difference_image = call.read(self).destroy(clone).read(ref).release(exception).run<Image *>();
     DestroyImage(clone);
 #endif
+    // Do this before a warning is written, since another thread can destroy the image then.
+    restore_optional_arguments(difference_image, image, artifacts, exception);
     rm_check_exception(exception, difference_image, DestroyOnError);
     DestroyExceptionInfo(exception);
-    restore_optional_arguments(difference_image, image, artifacts);
 
     ary = rb_ary_new2(2);
     rb_ary_store(ary, 0, rm_image_new(difference_image));
@@ -7130,9 +7131,10 @@ Image_distort(int argc, VALUE *argv, VALUE self)
         DestroyImage(clone);
     }
     xfree(points);
+    // Do this before a warning is written, since another thread can destroy the image then.
+    restore_optional_arguments(new_image, image, artifacts, exception);
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
-    restore_optional_arguments(new_image, image, artifacts);
 
     RB_GC_GUARD(pts);
     RB_GC_GUARD(artifacts);
