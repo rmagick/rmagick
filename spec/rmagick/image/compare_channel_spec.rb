@@ -107,4 +107,16 @@ RSpec.describe Magick::Image, "#compare_channel" do
 
     expect(difference.pixel_color(5, 5)).to eq(Magick::Pixel.from_color('lime'))
   end
+
+  # Regression: ImageMagick returns no image for this pinged image, and no exception. The call crashed with a block.
+  it 'raises an error when a call with a block has no result' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'color.png')
+      described_class.new(20, 20, Magick::GradientFill.new(0, 0, 20, 20, 'red', 'blue')).write(path)
+      image = described_class.ping(path).first
+
+      expect { image.compare_channel(image, Magick::MeanAbsoluteErrorMetric) { |options| options.highlight_color = 'red' } }
+        .to raise_error(RuntimeError, /failed to return a result/)
+    end
+  end
 end

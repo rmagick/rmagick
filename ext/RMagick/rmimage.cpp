@@ -482,7 +482,8 @@ set_optional_arguments(Image *clone, VALUE artifacts, ExceptionInfo *exception, 
 /**
  * Give the result of a call the artifacts of the image it was called on back,
  * so that the options of the block are not kept on the result. If that fails,
- * free the result and raise.
+ * free the result and raise. ImageMagick can return no image without an
+ * exception. Raise then, too.
  *
  * No Ruby usage (internal function)
  *
@@ -493,6 +494,7 @@ set_optional_arguments(Image *clone, VALUE artifacts, ExceptionInfo *exception, 
 static void
 restore_optional_arguments(Image *result, Image *image, VALUE artifacts)
 {
+    rm_ensure_result(result);
     if (!rm_restore_optional_arguments(result, image, artifacts))
     {
         DestroyImage(result);
