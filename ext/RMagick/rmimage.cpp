@@ -12703,6 +12703,8 @@ Image_polaroid(int argc, VALUE *argv, VALUE self)
     clone = rm_clone_image(image, self);
     clone->background_color = draw->shadow_color;
     clone->border_color = draw->info->border_color;
+    // The caption is placed relative to the page.
+    ResetImagePage(clone, "0x0+0+0");
     // ImageMagick 6 does not take the caption as an argument, it reads the property.
     if (caption)
     {

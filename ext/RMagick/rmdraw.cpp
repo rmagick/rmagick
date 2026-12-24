@@ -1250,6 +1250,8 @@ annotate_body(VALUE arg)
  *
  * - The optional block is called with this Draw object as its argument, and
  *   can set its attributes.
+ * - If the image has a page, for example because it was cropped before, the
+ *   text is not positioned relative to the image. Reset the page to avoid this.
  *
  * @param image_arg [Magick::Image, Magick::ImageList] Either an imagelist or an image. If an
  *   imagelist, uses the current image.

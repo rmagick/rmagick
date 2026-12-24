@@ -67,4 +67,16 @@ RSpec.describe Magick::Image, '#polaroid' do
 
     expect { image.polaroid { image.destroy! } }.to raise_error(Magick::DestroyedImageError)
   end
+
+  it 'draws the whole caption on a cropped image' do
+    plain = described_class.new(300, 20)
+    cropped = described_class.new(1400, 60).crop(1000, 20, 300, 20)
+
+    from_plain, from_cropped = [plain, cropped].map do |image|
+      image['Caption'] = 'Hello World'
+      image.polaroid(0)
+    end
+
+    expect(from_cropped.export_pixels).to eq(from_plain.export_pixels)
+  end
 end

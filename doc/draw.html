@@ -319,10 +319,22 @@
         <code>gravity</code> attribute around the rectangle described by the <span class="arg">x</span>, <span class="arg">y</span>,
         <span class="arg">width</span>, and <span class="arg">height</span> arguments. If both <span class="arg">width</span> and
         <span class="arg">height</span> are 0, the rectangle is the size of the image, offset by <span class="arg">x</span> and <span class="arg">y</span>. If
-        only one of them is 0, that side of the rectangle is 0 pixels long. The attributes described in
+        only one of them is 0, that side of the rectangle is 0 pixels long, and a <code>gravity</code> applies the <span class="arg">x</span> or
+        <span class="arg">y</span> offset of that side in the opposite direction. The attributes described in
         <a href="#attributes">annotate attributes</a>, below, influence the appearance and position of the text. These attributes may be set in the Draw object
         before calling <code>annotate</code>, or within <code>annotate</code>'s optional <span class="arg">additional parameters</span> block.
       </p>
+
+      <p>
+        If the image has a <a href="imageattrs.html#page">page</a>, for example because it was cropped, trimmed, or rotated before, the text is not positioned
+        relative to the image. <span class="arg">x</span> and <span class="arg">y</span> are relative to the upper-left corner of the page, and if both
+        <span class="arg">width</span> and <span class="arg">height</span> are 0 and the page has a size, the rectangle is the size of the page. In some cases,
+        for example with <code>SouthGravity</code>, ImageMagick applies the page offset in the opposite direction, so the text is not at the correct position of
+        the page either. The part of the text that is outside of the image is not drawn. To position the text relative to the image, reset the page before
+        calling <code>annotate</code>.
+      </p>
+
+      <pre class="language-ruby">img.page = Magick::Rectangle.new(0, 0, 0, 0)</pre>
 
       <p><em>Note</em>: all of the <code>annotate</code> attributes are set-only.</p>
 
@@ -2480,6 +2492,12 @@ draw.stroke_opacity('40%')
         <a href="#font">font</a>, <a href="#font_family">font_family</a>, <a href="#font_stretch">font_stretch</a>, <a href="#font_style">font_style</a>, and
         <a href="#font_weight">font_weight</a> methods. Specify the text attributes with the <a href="#text_align">text_align</a>,
         <a href="#text_anchor">text_anchor</a>, <a href="#text_antialias">text_antialias</a>, and <a href="#text_undercolor">text_undercolor</a> methods.
+      </p>
+
+      <p>
+        If the image has a <a href="imageattrs.html#page">page</a>, for example because it was cropped, trimmed, or rotated before, the text is positioned
+        relative to the page, not to the image. The other primitives are always positioned relative to the image. See <a href="#annotate">annotate</a> for the
+        details and for how to reset the page.
       </p>
 
       <p>

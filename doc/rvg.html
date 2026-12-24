@@ -263,6 +263,11 @@ canvas.background_fill_opacity = 0.50
         <a href="image1.html#new">Image</a> object. This attribute has no effect on nested RVG objects.
       </p>
 
+      <p>
+        If the image has a <a href="imageattrs.html#page">page</a>, for example because it was cropped before, it does not change where text and shapes are
+        drawn. Their position is always relative to the upper-left corner of the canvas.
+      </p>
+
       <h4>Example</h4>
 
       <pre class="language-ruby">canvas.background_image = Magick::Image.read('myBackground.gif').first</pre>

@@ -213,7 +213,15 @@ module Magick
       add_outermost_primitives(gc)
       pp(self) if ENV['debug_rvg']
       print_gc(gc) if ENV['debug_prim']
-      gc.draw(@canvas)
+
+      page = @canvas.page
+      begin
+        # Text is placed relative to the page, but shapes are not.
+        @canvas.page = Magick::Rectangle.new(0, 0, 0, 0)
+        gc.draw(@canvas)
+      ensure
+        @canvas.page = page
+      end
       @canvas
     end
 
