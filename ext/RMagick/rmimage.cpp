@@ -935,7 +935,8 @@ Image_adaptive_sharpen_channel(int argc, VALUE *argv, VALUE self)
  *
  * @overload adaptive_threshold(width = 3, height = 3, bias = 0)
  *   @param width [Numeric] the width of the local neighborhood, >= 0
- *   @param height [Numeric] the height of the local neighborhood, >= 0
+ *   @param height [Numeric] the height of the local neighborhood, >= 0.
+ *     If the width or height is 0, the result is a copy of the image.
  *   @param bias [Numeric] the mean offset
  *   @return [Magick::Image] a new image
  *   @raise [ArgumentError] if the width or height is negative
@@ -964,7 +965,8 @@ Image_adaptive_threshold(int argc, VALUE *argv, VALUE self)
             rb_raise(rb_eArgError, "wrong number of arguments (%d for 0 to 3)", argc);
     }
 
-    // ImageMagick would read outside of its pixel buffer.
+    // ImageMagick adds the width to the columns of the image. A negative width wraps that sum around,
+    // and ImageMagick reads outside of its pixel buffer.
     if (width < 0 || height < 0)
     {
         rb_raise(rb_eArgError, "width and height must be >= 0 (%ldx%ld given)", width, height);

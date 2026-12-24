@@ -10,6 +10,8 @@ RSpec.describe Magick::Image, "#adaptive_threshold" do
     expect { image.adaptive_threshold(2) }.not_to raise_error
     expect { image.adaptive_threshold(2, 4) }.not_to raise_error
     expect { image.adaptive_threshold(2, 4, 1) }.not_to raise_error
+    expect(image.adaptive_threshold(0, 3)).to eq(image)
+    expect(image.adaptive_threshold(3, 0)).to eq(image)
     expect { image.adaptive_threshold(2, 4, 1, 2) }.to raise_error(ArgumentError)
   end
 
