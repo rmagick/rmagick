@@ -70,7 +70,7 @@ RSpec.describe Magick::Image, '#properties' do
       expected = imagemagick6 ? { "xmp:Rating" => "5" } : { "fx:1+1" => "str", "xmp:Rating" => "5" }
       expect(image["xmp:Rating"]).to eq("5")
       expect(image.properties).to eq(expected)
-      expect(image["xmp:Label"]).to be(nil)
+      expect(image["XMP:Label"]).to be(nil)
       expect(image.properties).to eq(expected)
     end
   end

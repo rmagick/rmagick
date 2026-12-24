@@ -1338,6 +1338,9 @@ Image_affine_transform(VALUE self, VALUE affine)
  * The property value is a string. ImageMagick predefines some properties, including "Label",
  * "Comment", "Signature", and in some cases "EXIF".
  *
+ * With ImageMagick 6, getting a name that begins with "xmp:" removes the properties whose names
+ * begin with "fx:". See {Image#properties}.
+ *
  * @param key_arg [String, Symbol] the key to get
  * @return [String, nil] property value or nil if key doesn't exist
  * @see Image#[]=
@@ -15123,7 +15126,7 @@ get_stored_property(const Image *image, const char *property)
  * properties returns a hash with one element for each property. The hash key is the property name
  * and the associated value is the property value.
  *
- * ImageMagick 6 evaluates a property name that begins with "fx:", in upper or lower case, as an
+ * ImageMagick 6 evaluates a property name that begins with "fx:", regardless of case, as an
  * expression. With ImageMagick 6, RMagick removes such properties when it reads an image, and when
  * Image#[] gets a name that begins with "xmp:".
  *
