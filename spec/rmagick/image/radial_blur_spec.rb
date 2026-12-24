@@ -9,9 +9,10 @@ RSpec.describe Magick::Image, '#radial_blur' do
   end
 
   # Regression: ImageMagick before 7.1.2-36 and 6.9.13-61 never returned for an angle such as -1.
+  # It raised an error for -2.5, which later versions blur in a slightly different way than 2.5.
   it 'ignores the sign of the angle' do
     image = described_class.read(FLOWER_HAT).first
 
-    expect(image.radial_blur(-5).signature).to eq(image.radial_blur(5).signature)
+    expect(image.radial_blur(-2.5).signature).to eq(image.radial_blur(2.5).signature)
   end
 end

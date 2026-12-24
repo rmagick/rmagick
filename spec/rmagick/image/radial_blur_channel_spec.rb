@@ -19,6 +19,6 @@ RSpec.describe Magick::Image, '#radial_blur_channel' do
   it 'ignores the sign of the angle' do
     image = described_class.read(FLOWER_HAT).first
 
-    expect(image.radial_blur_channel(-5, Magick::RedChannel).signature).to eq(image.radial_blur_channel(5, Magick::RedChannel).signature)
+    expect(image.radial_blur_channel(-2.5, Magick::RedChannel).signature).to eq(image.radial_blur_channel(2.5, Magick::RedChannel).signature)
   end
 end
