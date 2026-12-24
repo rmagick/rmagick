@@ -11,6 +11,8 @@
 
 #include "rmagick.h"
 #include <signal.h>
+#include <cfloat>
+#include <climits>
 #include <cmath>
 
 #define BEGIN_CHANNEL_MASK(image, channels) \
@@ -10506,8 +10508,10 @@ Image_linear_stretch(int argc, VALUE *argv, VALUE self)
  *   @param columns [Numeric] The desired width height. Should not exceed 200% of the original
  *     dimension.
  *   @param rows [Numeric] The desired height. Should not exceed 200% of the original dimension.
- *   @param delta_x [Numeric] Maximum seam transversal step (0 means straight seams).
- *   @param rigidity [Numeric] Introduce a bias for non-straight seams (typically 0).
+ *   @param delta_x [Numeric] Maximum seam transversal step (0 means straight seams). Must be
+ *     between 0 and the longest side of the image and the result.
+ *   @param rigidity [Numeric] Introduce a bias for non-straight seams (typically 0). Must fit
+ *     in a single-precision float.
  *   @return [Magick::Image] a new image
  */
 VALUE
@@ -10537,6 +10541,28 @@ Image_liquid_rescale(int argc, VALUE *argv, VALUE self)
     }
 
     image = rm_check_readable(self);
+
+    // liblqr does not check these values and accesses memory out of bounds. A
+    // delta_x above the longest side does not change the result. ImageMagick
+    // passes the sides as int, and liblqr computes 2 * delta_x + 1 as an int.
+    size_t max_delta_x = max(image->columns, image->rows);
+    for (unsigned long side : { cols, rows })
+    {
+        if (side <= INT_MAX)
+        {
+            max_delta_x = max(max_delta_x, (size_t)side);
+        }
+    }
+    max_delta_x = min(max_delta_x, (size_t)(INT_MAX / 2));
+    if (!std::isfinite(delta_x) || delta_x < 0.0 || delta_x > (double)max_delta_x)
+    {
+        rb_raise(rb_eArgError, "delta_x must be between 0 and %" RMIuSIZE, max_delta_x);
+    }
+    if (!std::isfinite(rigidity) || std::fabs(rigidity) > FLT_MAX)
+    {
+        rb_raise(rb_eArgError, "rigidity must fit in a single-precision float");
+    }
+
     exception = AcquireExceptionInfo();
     DECLARE_GVL_CALL(call, LiquidRescaleImage, image, cols, rows, delta_x, rigidity, exception);
     new_image = call.read(self).release(exception).run<Image *>();
@@ -15053,7 +15079,7 @@ Image_selective_blur_channel(int argc, VALUE *argv, VALUE self)
  * Sets the depth of the image channel.
  *
  * @param channel_arg [Magick::ChannelType] the channel
- * @param depth [Numeric] the depth
+ * @param depth [Numeric] the depth, between 1 and 64
  * @return self
  */
 VALUE
@@ -15071,6 +15097,13 @@ Image_set_channel_depth(VALUE self, VALUE channel_arg, VALUE depth)
     VALUE_TO_ENUM(channel_arg, channel, ChannelType);
     channel_depth = NUM2ULONG(depth);
     image = rm_check_frozen(self);
+
+    // Some coders size a row from the depth. A depth of 0 (PPM) or far above
+    // 64 (CIN) makes them access memory outside of the row.
+    if (channel_depth < 1 || channel_depth > 64)
+    {
+        rb_raise(rb_eArgError, "depth must be between 1 and 64");
+    }
 
 #if defined(IMAGEMAGICK_7)
     exception = AcquireExceptionInfo();
