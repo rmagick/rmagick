@@ -120,7 +120,6 @@ DEFINE_GVL_STUB3(GetImageHistogram, const Image *, size_t *, ExceptionInfo *);
 DEFINE_GVL_STUB3(GetNumberColors, const Image *, FILE *, ExceptionInfo *);
 DEFINE_GVL_STUB6(GetVirtualPixels, const Image *, const ssize_t, const ssize_t, const size_t, const size_t, ExceptionInfo *);
 DEFINE_GVL_STUB4(ImageToBlob, const ImageInfo *, Image *, size_t *, ExceptionInfo *);
-DEFINE_GVL_STUB6(LiquidRescaleImage, const Image *, const size_t, const size_t, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB2(MagnifyImage, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB2(MinifyImage, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB5(MotionBlurImage, const Image *, const double, const double, const double, ExceptionInfo *);
@@ -10508,12 +10507,51 @@ Image_linear_stretch(int argc, VALUE *argv, VALUE self)
 
 
 /**
+ * Rescale an image with seam carving.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param columns the desired width
+ * @param rows the desired height
+ * @param delta_x the maximum seam transversal step
+ * @param rigidity the bias for non-straight seams
+ * @param exception the exception
+ * @return a new image
+ */
+static Image *
+liquid_rescale_image(const Image *image, const size_t columns, const size_t rows, const double delta_x,
+                     const double rigidity, ExceptionInfo *exception)
+{
+#if defined(MAGICKCORE_LQR_DELEGATE)
+    // liblqr reads out of bounds for an image of one column or row. ImageMagick
+    // itself does not use liblqr if a side of the result is 2 or less.
+    if ((image->columns == 1 || image->rows == 1) && columns > 2 && rows > 2)
+    {
+#if defined(IMAGEMAGICK_7)
+        return ResizeImage(image, columns, rows, image->filter, exception);
+#else
+        return ResizeImage(image, columns, rows, image->filter, image->blur, exception);
+#endif
+    }
+#endif
+
+    return LiquidRescaleImage(image, columns, rows, delta_x, rigidity, exception);
+}
+
+DEFINE_GVL_STUB6(liquid_rescale_image, const Image *, const size_t, const size_t, const double, const double, ExceptionInfo *);
+
+
+/**
  * Rescale image with seam carving.
  *
+ * An image that has only one column or one row is resized like {#resize} does.
+ *
  * @overload liquid_rescale(columns, rows, delta_x = 0.0, rigidity = 0.0)
- *   @param columns [Numeric] The desired width height. Should not exceed 200% of the original
- *     dimension.
- *   @param rows [Numeric] The desired height. Should not exceed 200% of the original dimension.
+ *   @param columns [Numeric] The desired width. Must be between 1 and 2147483647. Should not
+ *     exceed 200% of the original dimension.
+ *   @param rows [Numeric] The desired height. Must be between 1 and 2147483647. Should not
+ *     exceed 200% of the original dimension.
  *   @param delta_x [Numeric] Maximum seam transversal step (0 means straight seams). Must be
  *     between 0 and the longest side of the image and the result.
  *   @param rigidity [Numeric] Introduce a bias for non-straight seams (typically 0). Must fit
@@ -10548,17 +10586,16 @@ Image_liquid_rescale(int argc, VALUE *argv, VALUE self)
 
     image = rm_check_readable(self);
 
-    // liblqr does not check these values and accesses memory out of bounds. A
-    // delta_x above the longest side does not change the result. ImageMagick
-    // passes the sides as int, and liblqr computes 2 * delta_x + 1 as an int.
-    size_t max_delta_x = max(image->columns, image->rows);
-    for (unsigned long side : { cols, rows })
+    // ImageMagick passes the sides to liblqr as int.
+    if (cols > INT_MAX || rows > INT_MAX)
     {
-        if (side <= INT_MAX)
-        {
-            max_delta_x = max(max_delta_x, (size_t)side);
-        }
+        rb_raise(rb_eArgError, "columns and rows must be between 1 and %d", INT_MAX);
     }
+
+    // liblqr does not check these values and accesses memory out of bounds. A
+    // delta_x above the longest side does not change the result. liblqr also
+    // computes 2 * delta_x + 1 as an int.
+    size_t max_delta_x = max(max(image->columns, image->rows), (size_t)max(cols, rows));
     max_delta_x = min(max_delta_x, (size_t)(INT_MAX / 2));
     if (!std::isfinite(delta_x) || delta_x < 0.0 || delta_x > (double)max_delta_x)
     {
@@ -10570,7 +10607,7 @@ Image_liquid_rescale(int argc, VALUE *argv, VALUE self)
     }
 
     exception = AcquireExceptionInfo();
-    DECLARE_GVL_CALL(call, LiquidRescaleImage, image, cols, rows, delta_x, rigidity, exception);
+    DECLARE_GVL_CALL(call, liquid_rescale_image, image, cols, rows, delta_x, rigidity, exception);
     new_image = call.read(self).release(exception).run<Image *>();
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
