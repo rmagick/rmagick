@@ -4,7 +4,7 @@
     "dockerfile": "../Dockerfile",
     "args": {
       "RUBY_VERSION": "4.0.9",
-      "IMAGEMAGICK_VERSION": "6.9.13-63"
+      "IMAGEMAGICK_VERSION": "6.9.13-64"
     }
   },
   "onCreateCommand": "/setup/setup-repo.sh"
