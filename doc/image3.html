@@ -3369,6 +3369,12 @@ img.properties['signature'] == sig                         #=&gt; true
 
       <p>The <code>thumbnail</code> method is a fast resizing method suitable for use when the size of the resulting image is &lt; 10% of the original.</p>
 
+      <p>
+        ImageMagick adds properties about the original file to the thumbnail, such as <code>Thumb::Size</code> and <code>Thumb::MTime</code>, and some formats,
+        such as PNG and MIFF, store them. RMagick removes <code>Thumb::URI</code>, because it contains the path of the original file. Use
+        <a href="image1.html#aset">[ ]=</a> to set it, or to remove another property by assigning <code>nil</code>.
+      </p>
+
       <h4>Arguments</h4>
 
       <p>You can call <code>thumbnail</code> with either the new width and height or the scale factor.</p>
