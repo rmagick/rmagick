@@ -17101,10 +17101,13 @@ thumbnail(int bang, int argc, VALUE *argv, VALUE self)
     new_image = call.release(exception).run<Image *>();
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
+    rm_ensure_result(new_image);
+
+    // The path of the source file. A PNG or MIFF file would reveal it.
+    DeleteImageProperty(new_image, "Thumb::URI");
 
     if (bang)
     {
-        rm_ensure_result(new_image);
         replace_image(self, new_image);
         return self;
     }

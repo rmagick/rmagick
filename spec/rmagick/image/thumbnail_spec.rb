@@ -25,4 +25,11 @@ RSpec.describe Magick::Image, '#thumbnail' do
     expect(new_image.columns).to eq(400)
     expect(new_image.rows).to eq(500)
   end
+
+  it 'does not keep the path of the source file' do
+    result = described_class.read(IMAGES_DIR + '/Flower_Hat.jpg').first.thumbnail(20, 25)
+
+    expect(result['Thumb::URI']).to be(nil)
+    expect(result['Thumb::Image::Width']).to eq('200')
+  end
 end
