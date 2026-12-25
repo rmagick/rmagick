@@ -10506,6 +10506,200 @@ Image_linear_stretch(int argc, VALUE *argv, VALUE self)
 }
 
 
+#if defined(IMAGEMAGICK_7) && defined(MAGICKCORE_LQR_DELEGATE) && defined(MAGICKCORE_HDRI_SUPPORT)
+// liblqr computes the brightness of a pixel as color * black * alpha.
+struct brightness_factors_t
+{
+    double value[3];
+    double magnitude[3];
+};
+
+// The range of the brightness of some pixels.
+struct brightness_range_t
+{
+    double low = INFINITY;
+    double high = -INFINITY;
+    double magnitude = 0.0;
+
+    // Add two pixels and every mix of them.
+    void add(const brightness_factors_t &p, const brightness_factors_t &q)
+    {
+        for (int corner = 0; corner < 8; corner++)
+        {
+            const double brightness = (corner & 1 ? p : q).value[0] * (corner & 2 ? p : q).value[1] * (corner & 4 ? p : q).value[2];
+            low = min(low, brightness);
+            high = max(high, brightness);
+        }
+        magnitude = max(magnitude, max(p.magnitude[0], q.magnitude[0]) * max(p.magnitude[1], q.magnitude[1]) * max(p.magnitude[2], q.magnitude[2]));
+    }
+
+    // The most that a pixel adds to the sum of a seam. liblqr rounds the channels
+    // to floats, which matters if large values cancel each other out. It also
+    // rounds each sum, by up to 16 near 2**29.
+    double cost() const
+    {
+        return high - low + magnitude * 64.0 * FLT_EPSILON + 16.0;
+    }
+};
+
+
+/**
+ * Check whether all pixels are so small that liblqr can carve them in any case. This is much
+ * faster than check_carvable_pixels, and enough for most images.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param length the longest seam
+ * @param view the view of the image
+ * @param exception the exception
+ * @return true if the pixels are small enough
+ */
+static bool
+has_small_pixels(const Image *image, const size_t length, const CacheView *view, ExceptionInfo *exception)
+{
+    // The brightness is a product of three factors of up to 1 + limit. The
+    // differences along a seam then add up to 2e8 at most.
+    const Quantum limit = (Quantum)(QuantumRange * (std::cbrt(1e8 / (double)length) - 1.0));
+
+    for (size_t y = 0; y < image->rows; y++)
+    {
+        const Quantum *p = GetCacheViewVirtualPixels(view, 0, (ssize_t)y, image->columns, 1, exception);
+        if (!p)
+        {
+            return false;
+        }
+        bool small = true;
+        for (size_t i = 0; i < image->columns * GetPixelChannels(image); i++)
+        {
+            small &= p[i] <= limit && p[i] >= -limit;
+        }
+        if (!small)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+
+/**
+ * Check whether liblqr can carve the pixels. It adds up the differences in brightness along a
+ * seam, and only supports sums below 2**29.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param columns the desired width
+ * @param rows the desired height
+ * @param exception the exception
+ * @return MagickFalse if a pixel cannot be read, or if the values are too large
+ */
+static MagickBooleanType
+check_carvable_pixels(const Image *image, const size_t columns, const size_t rows, ExceptionInfo *exception)
+{
+    // liblqr takes the type of the image from the number of channels: 2 and 4
+    // are gray and RGB with alpha, and 5 is CMYKA.
+    const size_t channels = GetPixelChannels(image);
+    const bool has_black = channels == 5;
+    const bool has_alpha = channels == 2 || channels == 4 || has_black;
+    const size_t colors = has_black ? 3 : channels - (has_alpha ? 1 : 0);
+
+    // Enlarging inserts the mean of two neighbors. liblqr uses such pixels if it
+    // carves again: to enlarge a side to twice its size or more, or for the rows.
+    const bool mixes_for_width = columns / 2 >= image->columns;
+    const bool mixes_for_height = columns > image->columns;
+    const bool mixes_rows = rows / 2 >= image->rows;
+
+    CacheView *view = AcquireVirtualCacheView(image, exception);
+    if (has_small_pixels(image, max(image->rows, columns), view, exception))
+    {
+        DestroyCacheView(view);
+        return MagickTrue;
+    }
+
+    double width_sum = 0.0;
+    brightness_range_t range;
+    brightness_factors_t low = { { INFINITY, INFINITY, INFINITY }, { 0.0, 0.0, 0.0 } };
+    brightness_factors_t high = { { -INFINITY, -INFINITY, -INFINITY }, { 0.0, 0.0, 0.0 } };
+    bool finite = true;
+
+    for (size_t y = 0; finite && y < image->rows; y++)
+    {
+        const Quantum *p = GetCacheViewVirtualPixels(view, 0, (ssize_t)y, image->columns, 1, exception);
+        if (!p)
+        {
+            DestroyCacheView(view);
+            return MagickFalse;
+        }
+
+        brightness_range_t row;
+        brightness_factors_t previous;
+        for (size_t x = 0; x < image->columns; x++, p += channels)
+        {
+            // liblqr adds up the channels of two pixels as floats, and the sum must
+            // be finite. The comparison is false for NaN, which max() may drop.
+            for (size_t i = 0; i < channels; i++)
+            {
+                finite = finite && std::fabs(QuantumScale * (double)p[i]) < FLT_MAX / 2.0;
+            }
+
+            brightness_factors_t pixel = { { 0.0, 1.0, 1.0 }, { 0.0, 1.0, 1.0 } };
+            for (size_t i = 0; i < colors; i++)
+            {
+                const double color = (float)(QuantumScale * (double)p[i]);
+                pixel.value[0] += color / (double)colors;
+                pixel.magnitude[0] = max(pixel.magnitude[0], std::fabs(color));
+            }
+            if (has_black)
+            {
+                const double black = (float)(QuantumScale * (double)p[3]);
+                pixel.value[0] = 1.0 - pixel.value[0];
+                pixel.magnitude[0] += 1.0;
+                pixel.value[1] = 1.0 - black;
+                pixel.magnitude[1] = 1.0 + std::fabs(black);
+            }
+            if (has_alpha)
+            {
+                pixel.value[2] = (float)(QuantumScale * (double)p[channels - 1]);
+                pixel.magnitude[2] = std::fabs(pixel.value[2]);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                low.value[i] = min(low.value[i], pixel.value[i]);
+                high.value[i] = max(high.value[i], pixel.value[i]);
+                high.magnitude[i] = max(high.magnitude[i], pixel.magnitude[i]);
+            }
+            row.add(pixel, mixes_for_width && x > 0 ? previous : pixel);
+            range.add(pixel, mixes_for_height && x > 0 ? previous : pixel);
+            previous = pixel;
+        }
+        width_sum += row.cost();
+    }
+    DestroyCacheView(view);
+
+    if (mixes_rows)
+    {
+        range.add(low, high);
+    }
+
+    // A seam has a pixel in every row to change the width, and then one in every
+    // column to change the height.
+    const double height_sum = range.cost() * (double)columns;
+    if (!finite || (columns != image->columns && !(width_sum < 5e8)) || (rows != image->rows && !(height_sum < 5e8)))
+    {
+        ThrowMagickException(exception, GetMagickModule(), ImageError,
+                             "pixel value is too large for liquid rescale", "`%s'", image->filename);
+        return MagickFalse;
+    }
+
+    return MagickTrue;
+}
+#endif
+
+
 /**
  * Rescale an image with seam carving.
  *
@@ -10524,14 +10718,23 @@ liquid_rescale_image(const Image *image, const size_t columns, const size_t rows
                      const double rigidity, ExceptionInfo *exception)
 {
 #if defined(MAGICKCORE_LQR_DELEGATE)
-    // liblqr reads out of bounds for an image of one column or row. ImageMagick
-    // itself does not use liblqr if a side of the result is 2 or less.
-    if ((image->columns == 1 || image->rows == 1) && columns > 2 && rows > 2)
+    // ImageMagick uses liblqr only for these sizes.
+    if (columns > 2 && rows > 2 && (columns != image->columns || rows != image->rows))
     {
+        // liblqr reads out of bounds for an image of one column or row.
+        if (image->columns == 1 || image->rows == 1)
+        {
 #if defined(IMAGEMAGICK_7)
-        return ResizeImage(image, columns, rows, image->filter, exception);
+            return ResizeImage(image, columns, rows, image->filter, exception);
 #else
-        return ResizeImage(image, columns, rows, image->filter, image->blur, exception);
+            return ResizeImage(image, columns, rows, image->filter, image->blur, exception);
+#endif
+        }
+#if defined(IMAGEMAGICK_7) && defined(MAGICKCORE_HDRI_SUPPORT)
+        if (!check_carvable_pixels(image, columns, rows, exception))
+        {
+            return NULL;
+        }
 #endif
     }
 #endif
@@ -10546,6 +10749,9 @@ DEFINE_GVL_STUB6(liquid_rescale_image, const Image *, const size_t, const size_t
  * Rescale image with seam carving.
  *
  * An image that has only one column or one row is resized like {#resize} does.
+ *
+ * With an HDRI version of ImageMagick 7, raises {Magick::ImageMagickError} if the pixel values are
+ * too large for the Liquid Rescale Library. The limit is lower for a larger image.
  *
  * @overload liquid_rescale(columns, rows, delta_x = 0.0, rigidity = 0.0)
  *   @param columns [Numeric] The desired width. Must be between 1 and 2147483647. Should not

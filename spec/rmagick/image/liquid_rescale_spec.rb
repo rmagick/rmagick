@@ -68,6 +68,52 @@ describe Magick::Image, '#liquid_rescale' do
     end
   end
 
+  context 'with HDRI pixels', if: Magick::Magick_version.start_with?('ImageMagick 7') && Magick::Magick_features.include?('HDRI') do
+    def build_hdri_image(map, pixels)
+      image = described_class.new(20, 20)
+      image.colorspace = Magick::CMYKColorspace if map.start_with?('CMYK')
+      image.alpha(Magick::ActivateAlphaChannel) if map.end_with?('A')
+      image.import_pixels(0, 0, 20, 20, map, pixels.flatten.pack('d*'), Magick::DoublePixel)
+    end
+
+    def build_image_with_pixel(map, pixel)
+      pixels = Array.new(20 * 20, [0.5] * map.size)
+      pixels[210] = pixel
+      build_hdri_image(map, pixels)
+    end
+
+    it 'raises an error for a pixel value that is too large' do
+      image = build_image_with_pixel('RGB', [1e12] * 3)
+
+      expect { image.liquid_rescale(15, 20) }.to raise_error(Magick::ImageMagickError, /too large/)
+      expect { image.liquid_rescale(20, 15) }.to raise_error(Magick::ImageMagickError, /too large/)
+      expect { image.liquid_rescale(20, 20) }.not_to raise_error
+      expect { build_image_with_pixel('RGB', [Float::INFINITY] * 3).liquid_rescale(15, 20) }.to raise_error(Magick::ImageMagickError, /too large/)
+      expect { build_image_with_pixel('RGBA', [1e12, 1e12, 1e12, 0.5]).liquid_rescale(15, 20) }.to raise_error(Magick::ImageMagickError, /too large/)
+    end
+
+    it 'raises an error for NaN' do
+      image = build_hdri_image('RGB', Array.new(20 * 20) { |i| [i % 20 == 19 ? 0.5 : Float::INFINITY, 0.5, 0.5] })
+      image = image.negate.blend(image, 0.5, 0.5)
+
+      expect(image.export_pixels_to_str(0, 0, 1, 1, 'R', Magick::DoublePixel).unpack1('d')).to be_nan
+      expect { image.liquid_rescale(15, 20) }.to raise_error(Magick::ImageMagickError, /too large/)
+    end
+
+    it 'raises an error for large values that cancel each other out' do
+      rgb = Array.new(20 * 20) { |i| i.even? ? [2e25, -1e25, -1e25] : [3e24, -3e24, 0] }
+      cmyka = Array.new(20 * 20) { |i| [i.even? ? 1e25 : 0, i.even? ? -1e25 : 0, 0, -1e12, 1] }
+
+      expect { build_hdri_image('RGB', rgb).liquid_rescale(39, 15) }.to raise_error(Magick::ImageMagickError, /too large/)
+      expect { build_hdri_image('CMYKA', cmyka).liquid_rescale(15, 20) }.to raise_error(Magick::ImageMagickError, /too large/)
+    end
+
+    it 'accepts a bright pixel, and a large value of a transparent pixel' do
+      expect { build_image_with_pixel('RGB', [1e8] * 3).liquid_rescale(15, 20) }.not_to raise_error
+      expect { build_image_with_pixel('RGBA', [-1e12, 0, 0, 1e-12]).liquid_rescale(15, 15) }.not_to raise_error
+    end
+  end
+
   it 'reads the image again after the arguments destroy it' do
     image = described_class.new(20, 20)
     delta_x = Struct.new(:image) do
