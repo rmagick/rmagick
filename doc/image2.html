@@ -2826,13 +2826,15 @@ img.level2(0, 1.5)
         <a href="https://liblqr.wikidot.com/">Liquid Rescale Library</a>.
       </p>
 
+      <p>An image that has only one column or one row is resized like <a href="image3.html#resize">resize</a> does.</p>
+
       <h4>Arguments</h4>
 
       <dl>
         <dt>new_width, new_height</dt>
 
         <dd>
-          <p>The desired width and height. Should not exceed 200% of the original dimension.</p>
+          <p>The desired width and height. Must be between 1 and 2147483647. Should not exceed 200% of the original dimension.</p>
         </dd>
 
         <dt>delta_x</dt>
