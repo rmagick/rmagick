@@ -196,8 +196,31 @@ if RUBY_PLATFORM.include?('linux')
   )
 
   namespace :spec do
-    RubyMemcheck::RSpec::RakeTask.new(valgrind: :compile) do |t|
+    desc 'Run spec:valgrind without compiling'
+    RubyMemcheck::RSpec::RakeTask.new('valgrind:run') do |t|
       t.rspec_opts = '--tag "~slow"' unless ENV['SLOW']
+    end
+
+    desc 'Run RSpec code examples with Valgrind'
+    task valgrind: %i[compile valgrind:run]
+
+    # The processes must not run compile, which installs RMagick2.so again even
+    # if it is up to date.
+    desc 'Run spec:valgrind in JOBS processes (default: 4)'
+    task 'valgrind:parallel' => :compile do
+      $stdout.sync = true
+      jobs = Integer(ENV.fetch('JOBS', 4))
+      groups = FileList['spec/**/*_spec.rb'].sort.group_by.with_index { |_file, index| index % jobs }
+
+      runs = groups.map do |number, files|
+        Thread.new do
+          IO.popen({ 'SPEC' => "{#{files.join(',')}}" }, %w[bundle exec rake spec:valgrind:run], err: %i[child out]) do |io|
+            io.each_line { |line| puts "[#{number}] #{line}" }
+          end
+          Process.last_status.success?
+        end
+      end
+      abort 'spec:valgrind failed' unless runs.map(&:value).all?
     end
   end
 end

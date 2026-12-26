@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.describe Magick::Image, '#write' do
+  around { |example| Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } } }
+
   it 'works' do
     image1 = described_class.new(20, 20)
 
