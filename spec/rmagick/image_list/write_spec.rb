@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.describe Magick::ImageList, "#write" do
-  around { |example| Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } } }
-
-  it "works" do
+  it "works", :in_tmpdir do
     image_list = described_class.new
 
     image_list.read(IMAGES_DIR + '/Button_0.gif')
