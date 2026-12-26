@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.describe Magick::Image, '#scene' do
-  it 'works' do
+  it 'works', :in_tmpdir do
     image1 = described_class.new(100, 100)
     image_list = Magick::ImageList.new
     image_list << image1
