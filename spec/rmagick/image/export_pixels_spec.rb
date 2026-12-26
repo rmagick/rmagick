@@ -66,7 +66,7 @@ RSpec.describe Magick::Image, '#export_pixels' do
     expect(image.export_pixels(0, 0, 3, 1, 'R')).to eq(expected)
   end
 
-  it 'reads the map when the GC compacts while it runs', if: GCCompaction.moves_arguments? do
+  it 'reads the map when the GC compacts while it runs', :slow, if: GCCompaction.moves_arguments? do
     image = described_class.new(4, 4) { |options| options.background_color = 'red' }
     expected = image.export_pixels(0, 0, 4, 4, 'RGB')
     results = []

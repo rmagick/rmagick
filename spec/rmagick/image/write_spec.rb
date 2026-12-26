@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 RSpec.describe Magick::Image, '#write' do
-  it 'works' do
+  it 'works', :in_tmpdir do
     image1 = described_class.new(20, 20)
 
     image1.write('temp.gif')

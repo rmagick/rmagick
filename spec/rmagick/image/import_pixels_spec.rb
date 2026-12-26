@@ -253,7 +253,7 @@ RSpec.describe Magick::Image, '#import_pixels' do
     end
   end
 
-  it 'reads the map when the GC compacts while it runs', if: GCCompaction.moves_arguments? do
+  it 'reads the map when the GC compacts while it runs', :slow, if: GCCompaction.moves_arguments? do
     pixels = described_class.new(4, 4) { |options| options.background_color = 'red' }.export_pixels(0, 0, 4, 4, 'RGB')
     images = Array.new(30) { described_class.new(4, 4) }
 

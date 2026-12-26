@@ -27,7 +27,7 @@ RSpec.describe Magick::Image::Info, '#[]=' do
     end
   end
 
-  it 'stores the option when the GC compacts while the key is converted', if: GCCompaction.moves_arguments? do
+  it 'stores the option when the GC compacts while the key is converted', :slow, if: GCCompaction.moves_arguments? do
     infos = Array.new(10) { described_class.new }
 
     with_gc_compaction do

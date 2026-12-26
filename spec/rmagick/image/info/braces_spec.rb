@@ -41,7 +41,7 @@ RSpec.describe Magick::Image::Info, '#[]' do
     end
   end
 
-  it 'reads the option when the GC compacts while the key is converted', if: GCCompaction.moves_arguments? do
+  it 'reads the option when the GC compacts while the key is converted', :slow, if: GCCompaction.moves_arguments? do
     info = described_class.new
     info['tiff', 'rows-per-strip'] = '8'
     values = []

@@ -120,7 +120,7 @@ jobs:
         bundler-cache: true
     - name: Check for memory errors with Valgrind
       run: |
-        bundle exec rake spec:valgrind
+        bundle exec rake spec:valgrind:parallel
 
   test-windows:
     runs-on: ${{ matrix.os.target }}

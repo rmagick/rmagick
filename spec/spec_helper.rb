@@ -12,6 +12,7 @@ require_relative 'support/to_str_duck'
 require 'pry'
 require 'rmagick'
 require 'rvg/rvg'
+require 'tmpdir'
 
 root_dir = File.expand_path('..', __dir__)
 IMAGES_DIR = File.join(root_dir, 'doc/ex/images')
@@ -27,6 +28,10 @@ RSpec.configure do |config|
   config.extend(ImageMagickVersion)
   config.include(RactorHelpers)
   config.include(ResourceLimits)
+
+  config.around(:example, :in_tmpdir) do |example|
+    Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } }
+  end
 end
 
 if GC.respond_to?(:verify_compaction_references)
