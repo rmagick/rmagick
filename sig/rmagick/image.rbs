@@ -29,7 +29,7 @@ module Magick
     def <=>: (untyped object) -> (Integer | nil)
     def []: (interned key_arg) -> String?
     def []=: (interned key_arg, String attr_arg) -> self
-    def delay=: (int val) -> int
+    def delay=: (int val) -> void
     def display: () -> self
                | () { (Image::Info) -> void } -> self
     def marshal_dump: () -> [String, String]
@@ -37,7 +37,7 @@ module Magick
     def montage: () -> String?
     def quantize: (?int number_colors, ?ColorspaceType colorspace, ?(DitherMethod | bool) dither, ?int tree_depth, ?bool measure_error) -> Image
     def scene: () -> Integer
-    def ticks_per_second=: (int tps) -> int
+    def ticks_per_second=: (int tps) -> void
     def to_blob: () -> String?
                | () { (Image::Info) -> void } -> String?
     def write: (File | string file) -> self

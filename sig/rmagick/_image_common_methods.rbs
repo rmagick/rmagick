@@ -35,97 +35,97 @@ module Magick
             | (real x, real y, real width, real height) { (Image::View) -> void } -> nil
 
     def background_color: () -> String
-    def background_color=: (magick_color color) -> magick_color
+    def background_color=: (magick_color color) -> void
     def base_columns: () -> Integer
     def base_filename: () -> String
     def base_rows: () -> Integer
     def bias: () -> Float
-    def bias=: (magick_percentage pct) -> magick_percentage
+    def bias=: (magick_percentage pct) -> void
     def black_point_compensation: () -> bool
-    def black_point_compensation=: (bool arg) -> bool
+    def black_point_compensation=: (bool arg) -> void
     def border_color: () -> String
-    def border_color=: (magick_color color) -> magick_color
+    def border_color=: (magick_color color) -> void
     def bounding_box: () -> Rectangle
     def chromaticity: () -> Chromaticity
-    def chromaticity=: (Chromaticity chroma) -> Chromaticity
+    def chromaticity=: (Chromaticity chroma) -> void
     def color_profile: () -> String?
-    def color_profile=: (string? profile) -> string?
+    def color_profile=: (string? profile) -> void
     def colors: () -> Integer
     def colorspace: () -> ColorspaceType?
-    def colorspace=: (ColorspaceType colorspace) -> ColorspaceType
+    def colorspace=: (ColorspaceType colorspace) -> void
     def columns: () -> Integer
     def compose: () -> CompositeOperator?
-    def compose=: (CompositeOperator compose_arg) -> CompositeOperator
+    def compose=: (CompositeOperator compose_arg) -> void
     def compression: () -> CompressionType?
-    def compression=: (CompressionType compression) -> CompressionType
+    def compression=: (CompressionType compression) -> void
     def delay: () -> Integer
     def density: () -> String
-    def density=: (Geometry | string density_arg) -> (Geometry | string)
+    def density=: (Geometry | string density_arg) -> void
     def depth: () -> Integer
     def directory: () -> String?
     def dispose: () -> DisposeType?
-    def dispose=: (DisposeType dispose) -> DisposeType
+    def dispose=: (DisposeType dispose) -> void
     def endian: () -> EndianType?
-    def endian=: (EndianType endian_type) -> EndianType
+    def endian=: (EndianType endian_type) -> void
     def extract_info: () -> Rectangle
-    def extract_info=: (Rectangle rect) -> Rectangle
+    def extract_info=: (Rectangle rect) -> void
     def filename: () -> String
     def filesize: () -> Integer
     def filter: () -> FilterType?
-    def filter=: (FilterType filter) -> FilterType
+    def filter=: (FilterType filter) -> void
     def format: () -> String?
-    def format=: (string magick) -> string
+    def format=: (string magick) -> void
     def fuzz: () -> Float
-    def fuzz=: (magick_percentage fuzz_arg) -> magick_percentage
+    def fuzz=: (magick_percentage fuzz_arg) -> void
     def gamma: () -> Float
-    def gamma=: (magick_real val) -> magick_real
+    def gamma=: (magick_real val) -> void
     def geometry: () -> String?
-    def geometry=: ((Geometry | string)? geometry) -> (Geometry | string)?
+    def geometry=: ((Geometry | string)? geometry) -> void
     def gravity: () -> GravityType?
-    def gravity=: (GravityType gravity) -> GravityType
+    def gravity=: (GravityType gravity) -> void
     def image_type: () -> ImageType?
-    def image_type=: (ImageType image_type) -> ImageType
+    def image_type=: (ImageType image_type) -> void
     def interlace: () -> InterlaceType?
-    def interlace=: (InterlaceType interlace) -> InterlaceType?
+    def interlace=: (InterlaceType interlace) -> void
     def iptc_profile: () -> String?
-    def iptc_profile=: (string? profile) -> string?
+    def iptc_profile=: (string? profile) -> void
     def matte_color: () -> String
-    def matte_color=: (magick_color color) -> magick_color
+    def matte_color=: (magick_color color) -> void
     def mean_error_per_pixel: () -> Float
     def mime_type: () -> String?
     def normalized_mean_error: () -> Float
     def normalized_maximum_error: () -> Float
     def number_colors: () -> Integer
     def offset: () -> Integer
-    def offset=: (int val) -> int
+    def offset=: (int val) -> void
     def orientation: () -> OrientationType?
-    def orientation=: (OrientationType orientation) -> OrientationType
+    def orientation=: (OrientationType orientation) -> void
     def page: () -> Rectangle
-    def page=: (Rectangle rect) -> Rectangle
+    def page=: (Rectangle rect) -> void
     def pixel_interpolation_method: () -> PixelInterpolateMethod?
-    def pixel_interpolation_method=: (PixelInterpolateMethod method) -> PixelInterpolateMethod
+    def pixel_interpolation_method=: (PixelInterpolateMethod method) -> void
     def quality: () -> Integer
     def quantum_depth: () -> Integer
     def rendering_intent: () -> RenderingIntent?
-    def rendering_intent=: (RenderingIntent ri) -> RenderingIntent
+    def rendering_intent=: (RenderingIntent ri) -> void
     def rows: () -> Integer
     def start_loop: () -> bool
-    def start_loop=: (bool val) -> bool
+    def start_loop=: (bool val) -> void
     def class_type: () -> ClassType?
-    def class_type=: (ClassType new_class_type) -> ClassType
+    def class_type=: (ClassType new_class_type) -> void
     def ticks_per_second: () -> Integer
     alias total_colors number_colors
     def total_ink_density: () -> Float
     def transparent_color: () -> String
-    def transparent_color=: (magick_color color) -> magick_color
+    def transparent_color=: (magick_color color) -> void
     def units: () -> ResolutionType
-    def units=: (ResolutionType restype) -> ResolutionType
+    def units=: (ResolutionType restype) -> void
     def virtual_pixel_method: () -> VirtualPixelMethod?
-    def virtual_pixel_method=: (VirtualPixelMethod method) -> VirtualPixelMethod
+    def virtual_pixel_method=: (VirtualPixelMethod method) -> void
     def x_resolution: () -> Float
-    def x_resolution=: (magick_real val) -> magick_real
+    def x_resolution=: (magick_real val) -> void
     def y_resolution: () -> Float
-    def y_resolution=: (magick_real val) -> magick_real
+    def y_resolution=: (magick_real val) -> void
 
     def adaptive_blur: (?magick_real radius, ?magick_real sigma) -> Image
     def adaptive_blur_channel: (magick_real radius, magick_real sigma, *ChannelType channels) -> Image
