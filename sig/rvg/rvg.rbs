@@ -60,12 +60,12 @@ module Magick
     public
 
     # Sets an image to use as the canvas background. See background_position= for layout options.
-    def background_image=: (Magick::Image? bg_image) -> Magick::Image?
+    def background_image=: (Magick::Image? bg_image) -> void
 
     # Sets an object to use to fill the canvas background.
     # The object must have a <tt>fill</tt> method. See the <b>Fill Classes</b>
     # section in the RMagick doc for more information.
-    def background_pattern=: (magick_fill filler) -> magick_fill
+    def background_pattern=: (magick_fill filler) -> void
 
     # How to position the background image on the canvas. One of the following symbols:
     # [:scaled] Scale the image to the canvas width and height.
@@ -73,15 +73,15 @@ module Magick
     # [:fit] Scale the image to fit within the canvas while retaining the
     #        image proportions. Center the image on the canvas. Color any part of
     #        the canvas not covered by the image with the background color.
-    def background_position=: (interned pos) -> Symbol
+    def background_position=: (interned pos) -> void
 
     # Sets the canvas background color. Either a Magick::Pixel or a color name.
     # The default fill is "none", that is, transparent black.
-    def background_fill=: (magick_color color) -> Magick::Pixel
+    def background_fill=: (magick_color color) -> void
 
     # Opacity of the background fill color, a number between 0.0 (transparent) and
     # 1.0 (opaque). The default is 1.0 when the background_fill= attribute has been set.
-    def background_fill_opacity=: (magick_real opacity) -> magick_real
+    def background_fill_opacity=: (magick_real opacity) -> void
 
     # Draw a +width+ x +height+ image. The image is specified by calling
     # one or more drawing methods on the RVG object.

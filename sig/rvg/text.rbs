@@ -44,8 +44,8 @@ module Magick
       def add_primitives: (Utility::GraphicContext gc) -> void
       def cx: () -> Float
       def cy: () -> Float
-      def cx=: (magick_real x) -> magick_real
-      def cy=: (magick_real y) -> magick_real
+      def cx=: (magick_real x) -> void
+      def cy=: (magick_real y) -> void
     end
 
     # @private

@@ -23,7 +23,7 @@ module Magick
     def set_current: (untyped current) -> void
 
     def scene: () -> Integer?
-    def scene=: (int? n) -> Integer?
+    def scene=: (int? n) -> void
     def &: (ImageList | Array[Image] other) -> ImageList
     def +: (ImageList | Array[Image] other) -> ImageList
     def -: (ImageList | Array[Image] other) -> ImageList

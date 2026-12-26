@@ -2,7 +2,7 @@ module Magick
   class RVG
     attr_reader self.dpi: Float
 
-    def self.dpi=: (magick_real n) -> Float
+    def self.dpi=: (magick_real n) -> void
   end
 end
 
