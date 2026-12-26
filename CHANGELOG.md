@@ -3,6 +3,106 @@
 All notable changes to this project are documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## RMagick 7.4.0
+
+> [!IMPORTANT]
+> Some texts are used as they are instead of having their escapes replaced, some results change for masks, `Draw#affine` and images with a page offset, and more calls raise for an invalid argument.
+>
+> `Image::Info#caption=`, `#comment=` and `#label=`, `ImageList::Montage#title=` and the `Caption` property that `Image#polaroid` draws are now used as given. Escapes such as `%f`, `%[fx:...]`, `\n` and `&amp;` are no longer replaced, and a text that begins with `@` no longer raises `ArgumentError`. To use the file name, set the property after the image is read, for example `img['comment'] = File.basename(img.filename)`. With ImageMagick 6, reading an image now removes the properties whose names begin with `fx:`.
+>
+> `Image#polaroid` raises `ArgumentError` for a `Caption` property longer than 1000 bytes, and for a `type:features` property longer than that when it draws a caption. `ImageList#montage` raises `ArgumentError` for a `Label` property that is longer than 1000 bytes or has more than 100 lines. These properties can come from the image file. Shorten or remove them first, for example with `img['Label'] = nil`.
+>
+> `Image#thumbnail` and `#thumbnail!` no longer leave the path of the source file in the `Thumb::URI` property, which PNG and MIFF files store. If you need it, set it on the result with `thumb['Thumb::URI'] = uri`.
+>
+> `Draw#affine` and `RVG#matrix` used `rx` and `ry` in the wrong order with ImageMagick 7.1.2-0, 6.9.13-26 and later. They now transform shapes in the same way with every version. If your code swaps the two values to work around this, remove the swap.
+>
+> With ImageMagick 7, the white pixels of the mask of `Image#add_compose_mask` now let the image change, not the black ones. If your code negates the mask to work around this, remove the negation. If the mask of `Image#mask` has an active alpha channel, its opaque pixels now let the image change, whatever their color is. `Image#mask(nil)` and `#delete_compose_mask` each remove only their own mask, so call both to remove both. `Image#random_threshold_channel` reads `"50%"` as a percentage, and `"2x2"` or a single number up to 8 without `%` as the name of an ordered dither. An unknown name such as `"8"` raises `Magick::ImageMagickError`. `Image#add_noise` leaves the alpha channel unchanged, and `ImageList#quantize` uses the Riemersma dither for `true`.
+>
+> `Image#crop` with a gravity and `Image#resize_to_fill` now take the page offset into account, which an image keeps after `crop` or `trim`. They returned the wrong part of such an image. The text of `RVG` and the caption of `Image#polaroid` now ignore the page offset, so they move on such an image, and on a frame of an optimized GIF animation. To use the coordinates of the whole animation, draw on the images that `ImageList#coalesce` returns. `Image#deskew` with `auto_crop_width` no longer cuts off content because of the offset, and `false` or `nil` now always turns the crop off.
+>
+> `Image#dispatch`, `#export_pixels`, `#export_pixels_to_str` and `#import_pixels` raise `RangeError` for a rectangle that does not fit in the image, as `#get_pixels` does. The default width and height of the export methods are those of the image, so `export_pixels(1)` raises too. The last three methods raised `ArgumentError` for a negative offset before. `Image::View` raises `IndexError` for a column `[start, length]` that is out of range, and negative values in an Array or a Range count from the end.
+>
+> The methods that take a `sigma` to blur or sharpen, including `charcoal`, `emboss`, `sketch` and `unsharp_mask`, raise `ArgumentError` if it is 0.0, not finite, or not between -1e153 and 1e153. `Image#vignette` does the same, but accepts 0.0. These methods also raise `ArgumentError` now: `Image#adaptive_threshold` for a negative size, `Image#excerpt` and `#excerpt!` for a size that is not positive, `Image#set_channel_depth` for a depth outside of 1 to 64, and `Image#liquid_rescale` for a negative or huge size or `delta_x`, and for a `rigidity` that is huge or not finite. `Image#difference` and `#distortion_channel` raise `RuntimeError` when ImageMagick cannot read the pixels, for example of a PNG read by `Image.ping`. They reported a difference of 0.0 before. Methods such as `ImageList#write` and `#montage` raise `TypeError` instead of `Magick::ImageMagickError` when `@images` is not an Array.
+
+Breaking Changes
+
+* Fix Image#thumbnail leaving the path of the source file in the result (#2168)
+* Fix crashes with out-of-range arguments to Image#liquid_rescale and #set_channel_depth (#2161)
+* Fix image comparison treating unreadable images as identical, and compare_channel limiting later operations (#2160)
+* Fix Image#deskew cutting off the content when it auto-crops (#2159)
+* Fix ImageList#montage never ending on an image file with many line breaks in its label (#2158)
+* Fix writing an image never ending on ImageMagick 6 if the file has a property named "fx:..." (#2157)
+* Fix Image#polaroid hanging on a long caption and failing on an empty one (#2156)
+* Fix text position in RVG and Image#polaroid for a cropped image (#2155)
+* Fix Image#resize_to_fill and #crop with a gravity for a cropped or trimmed image (#2154)
+* Fix Image#excerpt reading outside of the image for a height of 0 (#2149)
+* Fix Image#adaptive_threshold reading outside of the image for a negative size (#2148)
+* Fix Info#comment= and Montage#title= evaluating %[fx:...] in the text (#2146)
+* Fix Image#polaroid evaluating %[fx:...] in the Caption of an image (#2139)
+* Fix blur and sharpen methods hanging on a sigma above 1e153 (#2128)
+* Fix blur and sharpen methods hanging when sigma is NaN or Infinity (#2127)
+* Raise TypeError when ImageList's @images is not an Array (#2122)
+* Fix adaptive blur, adaptive sharpen and selective blur accepting a sigma of 0 (#2116)
+* Fix Image#blur_channel and #sharpen_channel accepting a sigma of 0 (#2115)
+* Fix ImageList#quantize using Floyd-Steinberg for a dither of true (#2114)
+* Fix Image#gaussian_blur_channel accepting a sigma of 0 (#2113)
+* Fix Image#add_noise changing the alpha channel on ImageMagick 7 (#2112)
+* Fix Image#mask(nil) and #delete_compose_mask dropping the other mask on ImageMagick 7 (#2097)
+* Raise RangeError from Image#import_pixels for a negative offset or size (#2094)
+* Fix Image#import_pixels writing past the right edge of the image (#2092)
+* Fix Image#dispatch and #export_pixels reading outside the image (#2090)
+* Fix Image#add_compose_mask reversing the mask on ImageMagick 7 (#2088)
+* Fix Image#mask ignoring the alpha of the mask on ImageMagick 7 (#2087)
+* Fix Image#random_threshold_channel ignoring % and NxN on ImageMagick 7 (#2086)
+* Fix Draw#affine and RVG#matrix swapping rx and ry on newer ImageMagick (#2085)
+* Fix Image::View alpha access and indexes that select the wrong pixels (#2083)
+
+Improvements
+
+* Build against the ImageMagick that PKG_CONFIG_PATH points to (#2134)
+* Shorten GC pauses while Image.constitute runs (#2105)
+* Use less memory and time in ImageList#composite_layers, #optimize_layers and #quantize (#2102)
+* Fix the API reference pages that disagree with the code (#2075-#2082, #2117, #2119)
+
+Bug Fixes
+
+* Fix crash in Image#liquid_rescale with extremely large HDRI pixel values (#2165)
+* Fix Image#liquid_rescale crashing on an image of one column or row (#2164)
+* Fix a use-after-free in Image#composite_tiled when another thread destroys an image (#2163)
+* Fix Image#wet_floor for a cropped, trimmed or rotated image (#2153)
+* Fix crash in Image#distort and #compare_channel called with a block (#2152)
+* Fix crash in Image#wet_floor when called on a pinged image (#2151)
+* Fix crash when using a palette image read by Image.ping (#2150)
+* Fix Image#radial_blur hanging on a small negative angle (#2147)
+* Fix Image#pixel_color reading outside of the colormap on ImageMagick 6 (#2145)
+* Fix Image.new with a fill showing uninitialized memory (#2144)
+* Fix Image#resize_to_fill using gigabytes for a large and tall image (#2143)
+* Fix RVG failing to draw a long and thin image with 'slice' (#2142)
+* Fix Image#resize_to_fill using gigabytes for a long and thin image (#2141)
+* Fix Image#properties evaluating a property named "fx:..." on ImageMagick 6 (#2140)
+* Fix the black of a CMYK color from Magick.colors on ImageMagick 7 (#2136)
+* Fix ImageList#last(n) changing the scene of the receiver (#2126)
+* Fix RBS signatures of RVG polygon and polyline rejecting arrays of points (#2125)
+* Fix RBS types of the Font and Color members that can be nil (#2124)
+* Fix a crash in the warning and fatal error handlers given no reason (#2123)
+* Fix ImageList#sort! losing track of the current image (#2121)
+* Fix RVG#polygon and #polyline extending the caller's coordinate arrays (#2120)
+* Fix RBS signatures rejecting a channel after omitted arguments (#2118)
+* Fix Image#colormap accepting indexes beyond the color map limit on Q32 and Q64 (#2111)
+* Fix images leaking when a Fiber scheduler's respond_to? raises (#2110)
+* Fix ExceptionInfo leaking when export_pixels fails without an error (#2109)
+* Fix pixel buffers too small for a huge pixel count on Windows (#2108)
+* Fix pixel buffers leaking in a child forked during Image#export_pixels, #dispatch or #import_pixels (#2106)
+* Keep the SIGCHLD handler for reads on FreeBSD inside RMagick (#2104)
+* Keep the kernel string of KernelInfo#initialize alive until it is parsed (#2103)
+* Fix Image#recolor returning nil when it cannot allocate the kernel (#2101)
+* Fix memory leak in Image#export_pixels and #dispatch when building the array raises (#2099)
+* Fix bang methods losing the image when they fail to replace it (#2098)
+* Fix a crash when ImageMagick fails without setting an exception (#2096)
+* Fix Image#mask and #delete_compose_mask breaking the image when they fail on ImageMagick 7 (#2095)
+* Fix Image#mask losing a mask of another size on ImageMagick 6 (#2091)
+* Fix ImageList#montage changing the attributes of the images in the list (#2084)
+
 ## RMagick 7.3.1
 
 Bug Fixes
