@@ -30,10 +30,10 @@ jobs:
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
-    - name: Set up Ruby 4.0
+    - name: Set up Ruby 4.1
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: '4.0'
+        ruby-version: '4.1'
         bundler-cache: true
     - name: RuboCop
       run: |
@@ -95,7 +95,7 @@ jobs:
       matrix:
         imagemagick-version: *imagemagick-versions
 
-    name: valgrind, Ruby 4.0, IM ${{ matrix.imagemagick-version.major-minor }}
+    name: valgrind, Ruby 4.1, IM ${{ matrix.imagemagick-version.major-minor }}
     steps:
     - uses: actions/checkout@v7
     - name: Identify the runner image
@@ -113,10 +113,10 @@ jobs:
       run: |
         IMAGEMAGICK_VERSION=${{ matrix.imagemagick-version.full }} ./before_install_linux.sh
         sudo apt-get install -y valgrind
-    - name: Set up Ruby 4.0
+    - name: Set up Ruby 4.1
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: '4.0'
+        ruby-version: '4.1'
         bundler-cache: true
     - name: Check for memory errors with Valgrind
       run: |
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ['4.0', 'head']
+        ruby-version: ['4.1', 'head']
         imagemagick-version: *imagemagick-versions
         os:
           - { target: windows-latest, arch: 'x64' }
@@ -161,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ['4.0']
+        ruby-version: ['4.1']
         os:
           - { target: windows-latest, arch: 'x64' }
           - { target: windows-11-arm, arch: 'arm64' }
