@@ -210,7 +210,7 @@ module Magick
 
       @canvas ||= new_canvas # allow drawing over existing canvas
       gc = Utility::GraphicContext.new
-      add_outermost_primitives(gc)
+      add_outermost_primitives(gc, whole_canvas: @transforms.empty?)
       pp(self) if ENV['debug_rvg']
       print_gc(gc) if ENV['debug_prim']
 
@@ -245,10 +245,11 @@ module Magick
 
     # Primitives for the outermost RVG object
     # @private
-    def add_outermost_primitives(gc)
+    def add_outermost_primitives(gc, whole_canvas: false)
       add_transform_primitives(gc)
       gc.push
       add_viewbox_primitives(@width, @height, gc)
+      gc.forget_clip_path if whole_canvas
       add_style_primitives(gc)
       @content.each { |element| element.add_primitives(gc) }
       gc.pop

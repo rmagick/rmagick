@@ -115,7 +115,7 @@ module Magick
 
     # Primitives for the outermost RVG object
     # @private
-    def add_outermost_primitives: (Utility::GraphicContext gc) -> self
+    def add_outermost_primitives: (Utility::GraphicContext gc, ?whole_canvas: bool) -> self
 
     # Primitives for nested RVG objects
     # @private

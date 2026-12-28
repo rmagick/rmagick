@@ -30,6 +30,12 @@ describe Magick::RVG, '#text' do
     end
   end
 
+  it 'draws text that has invalid bytes' do
+    rvg = described_class.new(40, 40) { |canvas| canvas.text(10, 30, "caf\xE9") }
+
+    expect { rvg.draw }.not_to raise_error
+  end
+
   it 'quotes vertical text exactly once' do
     expect(text_tokens("x\\", writing_mode: 'tb')).to eq([draw_token('x'), draw_token("\\")])
   end
