@@ -461,6 +461,11 @@ module Magick
           line_through: Magick::LineThroughDecoration
         }.freeze
 
+        # Older versions slant by sin(angle) for skewX, and by -tan(angle / 2) for skewY.
+        im_version = Magick::Magick_version.split[1].split(/[.-]/).values_at(0, 1, 2, 3).map!(&:to_i)
+        SKEW_BY_TANGENT = (im_version <=> [7, 1, 2, 37]) >= 0
+        private_constant :SKEW_BY_TANGENT
+
         TEXT_STRATEGIES = {
           'lr-tb' => LRTextStrategy,
           'lr' => LRTextStrategy,
@@ -513,7 +518,13 @@ module Magick
         def affine(sx, rx, ry, sy, tx, ty)
           sx, rx, ry, sy, tx, ty = Magick::RVG.convert_to_float(sx, rx, ry, sy, tx, ty)
           @gc.affine(sx, rx, ry, sy, tx, ty)
-          @text_attrs.set_affine(sx, rx, ry, sy, tx, ty)
+          @sx = sx
+          @rx = rx
+          @ry = ry
+          @sy = sy
+          @tx = tx
+          @ty = ty
+          concat_matrix
           nil
         end
 
@@ -590,6 +601,30 @@ module Magick
           nil
         end
 
+        # ImageMagick draws the content of a pattern without the transformations around it.
+        def pattern(name, x, y, width, height)
+          @gc.pattern(name, x, y, width, height) do
+            @text_attrs.push
+            @text_attrs.set_affine(1, 0, 0, 1, 0, 0)
+            yield
+            @text_attrs.pop
+          end
+          nil
+        end
+
+        # How far an image can be enlarged along each axis, without the matrix shrinking it again in
+        # another direction.
+        def zoom_limits
+          affine = @text_attrs.affine
+          x = Math.hypot(affine.sx, affine.rx)
+          y = Math.hypot(affine.ry, affine.sy)
+          cosine = ((affine.sx * affine.ry) + (affine.rx * affine.sy)) / (x * y)
+          return [1.0, 1.0] if cosine.abs >= 1.0
+
+          shrink = Math.sqrt(1.0 - cosine.abs)
+          [x * shrink, y * shrink]
+        end
+
         def push
           @gc.push
           @shadow.push(@shadow.last.dup)
@@ -628,18 +663,20 @@ module Magick
           @shadow.last
         end
 
-        def skewX(degrees)
+        def skewx(degrees)
           degrees = Magick::RVG.convert_one_to_float(degrees)
           @gc.skewx(degrees)
-          @ry = Math.tan(GraphicContext.degrees_to_radians(degrees))
+          radians = GraphicContext.degrees_to_radians(degrees)
+          @ry = SKEW_BY_TANGENT ? Math.tan(radians) : Math.sin(radians)
           concat_matrix
           nil
         end
 
-        def skewY(degrees)
+        def skewy(degrees)
           degrees = Magick::RVG.convert_one_to_float(degrees)
           @gc.skewy(degrees)
-          @rx = Math.tan(GraphicContext.degrees_to_radians(degrees))
+          radians = GraphicContext.degrees_to_radians(degrees)
+          @rx = SKEW_BY_TANGENT ? Math.tan(radians) : -Math.tan(radians / 2.0)
           concat_matrix
           nil
         end

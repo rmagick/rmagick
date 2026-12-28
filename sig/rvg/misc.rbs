@@ -85,6 +85,8 @@ module Magick
       end
 
       class GraphicContext
+        SKEW_BY_TANGENT: bool
+
         @rx: Integer | Float
         @sx: Integer | Float
         @tx: Integer | Float
@@ -124,13 +126,18 @@ module Magick
         def glyph_orientation_vertical: (magick_real deg) -> nil
         def inspect: () -> String
         def letter_spacing: (magick_real value) -> nil
+        def pattern: (interned name, magick_real x, magick_real y, magick_real width, magick_real height) { () -> void } -> nil
+                   | ...
+        def zoom_limits: () -> [Float, Float]
         def push: () -> nil
         def pop: () -> nil
         def rotate: (magick_real degrees) -> nil
         def scale: (magick_real sx, magick_real sy) -> nil
         def shadow: () -> Magick::Draw?
-        def skewX: (magick_real degrees) -> nil
-        def skewY: (magick_real degrees) -> nil
+        def skewx: (magick_real degrees) -> nil
+                 | ...
+        def skewy: (magick_real degrees) -> nil
+                 | ...
         def stroke_width: (magick_real width) -> nil
         def text: (magick_real x, magick_real y, string text) -> void
         def text_anchor: (interned anchor) -> nil

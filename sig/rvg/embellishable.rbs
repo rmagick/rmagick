@@ -99,6 +99,8 @@ module Magick
     end
 
     class Image
+      MAX_SCALED_PIXELS: Integer
+
       @align: String
       @vbx_width: Integer
       @vbx_height: Integer
@@ -119,7 +121,9 @@ module Magick
 
       def drawable_size: (Float size) -> Float
       def free_space: (Float viewport_size, Float image_size) -> Float
-      def align_to_viewport: (real scale) -> [Numeric?, Numeric?]
+      def align_to_viewport: (real scale, ?Float zoom_x, ?Float zoom_y) -> [Numeric?, Numeric?]
+      def wanted_zoom: (Float size, Integer image_size, Float limit) -> Float
+      def zoom_factors: (Utility::GraphicContext gc, Float width, Float height) -> [Float, Float]
       def too_large_to_scale?: (Float scale) -> bool
       def drawable_from_part?: () -> bool
       def composite_visible_part: (Utility::GraphicContext gc, Float scale) -> void

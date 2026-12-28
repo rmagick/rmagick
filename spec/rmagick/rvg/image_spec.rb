@@ -92,4 +92,100 @@ RSpec.describe Magick::RVG::Image do
       expect(pixels[33, 67]).to all(eq(Magick::QuantumRange))
     end
   end
+
+  # Regression: ImageMagick resized the image to as many pixels as the viewport had units.
+  it 'keeps the pixels of the image in a viewbox with large units' do
+    image = Magick::Image.new(100, 100, Magick::GradientFill.new(0, 0, 100, 100, 'red', 'blue'))
+    pixels = image.export_pixels(0, 0, 100, 100, 'RGB')
+
+    [[1, 1], [50, 50], [50, 7]].each do |width, height|
+      result = Magick::RVG.new(100, 100) do |canvas|
+        canvas.viewbox(0, 0, width, height).preserve_aspect_ratio('none')
+        canvas.g { |group| group.image(image, width, height).preserve_aspect_ratio('none') }.matrix(1, 0, 0, 1, 0, 0)
+      end.draw
+
+      differences = result.export_pixels(0, 0, 100, 100, 'RGB').each_with_index.map { |pixel, i| (pixel - pixels[i]).abs }
+      expect(differences.max).to be <= Magick::QuantumRange * 0.01
+    end
+  end
+
+  # Regression: the size of the image was rounded to whole units.
+  it 'draws an image in its exact size and position in a viewbox with large units' do
+    [
+      [1, [100, 40], [1, 0.4], 'xMinYMin', 0..100, 0..40],
+      [1, [100, 60], [1, 0.6], 'xMinYMin', 0..100, 0..60],
+      [1, [10, 40], [1, 1], 'xMaxYMin', 75..100, 0..100],
+      [1, [40, 10], [1, 1], 'xMinYMid', 0..100, 37..63],
+      [10, [2, 2], [5.4, 5.4], 'xMinYMin', 0..54, 0..54]
+    ].each do |viewbox, image_size, viewport, align, x, y|
+      image = Magick::Image.new(*image_size) { |options| options.background_color = 'red' }
+
+      result = Magick::RVG.new(120, 120) do |canvas|
+        canvas.background_fill = 'white'
+        canvas.viewbox(0, 0, viewbox * 1.2, viewbox * 1.2)
+        canvas.image(image, *viewport).preserve_aspect_ratio(align)
+      end.draw
+
+      green = result.export_pixels(0, 0, 120, 120, 'G')
+      red = green.each_index.select { |i| green[i].zero? }
+      expect(red.map { |i| i % 120 }.minmax).to match([be_within(1).of(x.begin), be_within(1).of(x.end)])
+      expect(red.map { |i| i / 120 }.minmax).to match([be_within(1).of(y.begin), be_within(1).of(y.end)])
+    end
+  end
+
+  it 'draws an image in a pattern the same way in every viewbox' do
+    image = Magick::Image.new(100, 100, Magick::GradientFill.new(0, 0, 100, 100, 'red', 'blue'))
+    pattern = Magick::RVG::Pattern.new(20, 20) { |content| content.image(image, 20, 20) }
+
+    expected, actual = [100, 10].map do |size|
+      Magick::RVG.new(100, 100) do |canvas|
+        canvas.viewbox(0, 0, size, size)
+        canvas.rect(size, size).styles(fill: pattern)
+      end.draw
+    end
+
+    expect(actual).to eq(expected)
+  end
+
+  it 'draws an image the same way in a group that has a pattern with a viewbox' do
+    image = Magick::Image.new(100, 100, Magick::GradientFill.new(0, 0, 100, 100, 'red', 'blue'))
+    pattern = Magick::RVG::Pattern.new(20, 20) { |content| content.viewbox(0, 0, 1, 1) }
+
+    expected, actual = ['black', pattern].map do |fill|
+      Magick::RVG.new(100, 100) { |canvas| canvas.g { |group| group.image(image, 40, 40) }.styles(fill: fill) }.draw
+    end
+
+    expect(actual).to eq(expected)
+  end
+
+  it 'does not draw stripes when a transformation shrinks the image in a direction between the axes' do
+    [
+      [8, 0.5, :rotate, ->(x, y) { x + y }],
+      [8, 0.5, :skewX, ->(x, _y) { x }],
+      [0.5, 8, :skewY, ->(_x, y) { y }]
+    ].each do |sx, sy, transform, position|
+      image = Magick::Image.new(120, 120)
+      stripes = Array.new(120 * 120) { |i| position.call(i % 120, i / 120) % 4 < 2 ? 0 : Magick::QuantumRange }
+      image.import_pixels(0, 0, 120, 120, 'I', stripes)
+
+      result = Magick::RVG.new(240, 240) do |canvas|
+        canvas.g.translate(120, 120).scale(sx, sy).__send__(transform, 45).image(image, 20, 20, -10, -10)
+      end.draw
+
+      expect(result.export_pixels(118, 118, 4, 4, 'R')).to all(be_within(Magick::QuantumRange * 0.05).of(Magick::QuantumRange / 2))
+    end
+  end
+
+  it 'draws an image at the right position in a viewbox that is far from the origin' do
+    image = Magick::Image.new(130, 137) { |options| options.background_color = 'red' }
+
+    result = Magick::RVG.new(900, 90) do |canvas|
+      canvas.background_fill = 'white'
+      canvas.viewbox(350_000, 0, 100, 10)
+      canvas.image(image, 20, 5, 350_050, 0).preserve_aspect_ratio('none')
+    end.draw
+
+    row = result.export_pixels(0, 20, 900, 1, 'G')
+    expect(row.index(0)).to eq(450)
+  end
 end
