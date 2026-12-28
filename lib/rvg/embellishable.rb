@@ -157,6 +157,11 @@ module Magick
       include PreserveAspectRatio
       include Duplicatable
 
+      # ImageMagick 7.1.2-38 and 6.9.13-63 refuse to scale an image to more pixels, unless the canvas
+      # is larger.
+      MAX_SCALED_PIXELS = 64 * 1024 * 1024
+      private_constant :MAX_SCALED_PIXELS
+
       private
 
       # ImageMagick takes a width or height of 0.5 or less as 0. It then raises an error, or draws the
@@ -173,14 +178,14 @@ module Magick
         size == image_size ? space : [space, 0.0].max
       end
 
-      def align_to_viewport(scale)
+      def align_to_viewport(scale, zoom_x = 1.0, zoom_y = 1.0)
         tx = case @align
              when 'none', /\AxMin/
                0
              when NilClass, /\AxMid/
-               free_space(@width, @image.columns * scale) / 2.0
+               free_space(@width * zoom_x, @image.columns * scale * zoom_x) / 2.0
              when /\AxMax/
-               free_space(@width, @image.columns * scale)
+               free_space(@width * zoom_x, @image.columns * scale * zoom_x)
              else
                0
              end
@@ -189,21 +194,45 @@ module Magick
              when 'none', /YMin\z/
                0
              when NilClass, /YMid\z/
-               free_space(@height, @image.rows * scale) / 2.0
+               free_space(@height * zoom_y, @image.rows * scale * zoom_y) / 2.0
              when /YMax\z/
-               free_space(@height, @image.rows * scale)
+               free_space(@height * zoom_y, @image.rows * scale * zoom_y)
              else
                0
              end
         [tx, ty]
       end
 
+      # ImageMagick resizes the image to as many pixels as the size has units, and enlarges it from
+      # there. This is how many times larger to draw the image, to keep the pixels that show and the
+      # fraction of a unit in the size.
+      def wanted_zoom(size, image_size, limit)
+        return 1.0 unless limit > 1.0
+
+        [limit, [image_size, size.ceil].max / size].min
+      end
+
+      def zoom_factors(gc, width, height)
+        return [1.0, 1.0] unless width.finite? && height.finite?
+
+        limit_x, limit_y = gc.zoom_limits
+        zoom_x = wanted_zoom(width, @image.columns, limit_x)
+        zoom_y = wanted_zoom(height, @image.rows, limit_y)
+
+        # A little less than the limit, because ImageMagick rounds the size up.
+        max_zoom = 0.99 * MAX_SCALED_PIXELS / (width * height)
+        return [zoom_x, zoom_y] if zoom_x * zoom_y <= max_zoom
+        return [1.0, 1.0] if max_zoom <= 1.0
+
+        zoom_x = (zoom_x * Math.sqrt(max_zoom / (zoom_x * zoom_y))).clamp(1.0, max_zoom)
+        [zoom_x, [zoom_y, max_zoom / zoom_x].min]
+      end
+
       # Whether the scaled image is much larger than both the image and the
-      # viewport. ImageMagick 7.1.2-38 and 6.9.13-63 refuse to scale an image to
-      # more than 64 megapixels, unless the canvas is larger.
+      # viewport.
       def too_large_to_scale?(scale)
         pixels = @image.columns * @image.rows
-        pixels * scale * scale > (10 * [pixels, @width * @height].max).clamp(1024 * 1024, 64 * 1024 * 1024)
+        pixels * scale * scale > (10 * [pixels, @width * @height].max).clamp(1024 * 1024, MAX_SCALED_PIXELS)
       end
 
       # Image#excerpt gives garbage for a masked image on ImageMagick 7, and the
@@ -251,8 +280,17 @@ module Magick
           width = @image.columns
           height = @image.rows
         end
-        tx, ty = align_to_viewport(scale)
-        gc.composite(@x + tx, @y + ty, drawable_size(width * scale), drawable_size(height * scale), @image)
+        width *= scale
+        height *= scale
+        zoom_x, zoom_y = zoom_factors(gc, width, height)
+        tx, ty = align_to_viewport(scale, zoom_x, zoom_y)
+
+        # Without this push, ImageMagick would scale the clipping path too.
+        gc.push
+        gc.translate(@x + (tx / zoom_x), @y + (ty / zoom_y))
+        gc.scale(1.0 / zoom_x, 1.0 / zoom_y)
+        gc.composite(0, 0, drawable_size(width * zoom_x), drawable_size(height * zoom_y), @image)
+        gc.pop
       end
 
       def init_viewbox
