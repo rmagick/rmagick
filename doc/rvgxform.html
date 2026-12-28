@@ -208,8 +208,9 @@
         <dt>angle</dt>
 
         <dd>
-          The skew amount, measured in degrees. ImageMagick shears by sin(<span class="arg">angle</span>), not tan(<span class="arg">angle</span>) as SVG does,
-          so the result differs from SVG's skewX. For example, an angle of 30 slants the axis by about 26.6 degrees.
+          The skew amount, measured in degrees. ImageMagick 7.1.2-37 and later shear by tan(<span class="arg">angle</span>), as SVG does. Older versions,
+          including ImageMagick 6, shear by sin(<span class="arg">angle</span>), so the result differs from SVG's skewX. With those versions, an angle
+          of 30 slants the axis by about 26.6 degrees.
         </dd>
       </dl>
 
@@ -238,8 +239,9 @@
         <dt>angle</dt>
 
         <dd>
-          The skew amount, measured in degrees. ImageMagick shears by -tan(<span class="arg">angle</span>/2), not tan(<span class="arg">angle</span>) as SVG
-          does, so the result differs from SVG's skewY. A positive angle slants the axis the opposite way to SVG, by half the angle.
+          The skew amount, measured in degrees. ImageMagick 7.1.2-37 and later shear by tan(<span class="arg">angle</span>), as SVG does. Older versions,
+          including ImageMagick 6, shear by -tan(<span class="arg">angle</span>/2), so the result differs from SVG's skewY. With those versions, a positive
+          angle slants the axis the opposite way to SVG, by half the angle.
         </dd>
       </dl>
 
