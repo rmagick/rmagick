@@ -159,14 +159,28 @@ module Magick
 
       private
 
+      # ImageMagick takes a width or height of 0.5 or less as 0. It then raises an error, or draws the
+      # image in its own size. Draw#composite passes only 6 digits, so 0.5000001 is also 0.5.
+      def drawable_size(size)
+        size < 0.500001 ? 1.0 : size
+      end
+
+      # The space that the image leaves in the viewport. It is negative if 'slice' cuts the image.
+      # An image widened to 1 must not move out of a viewport smaller than 1.
+      def free_space(viewport_size, image_size)
+        size = drawable_size(image_size)
+        space = viewport_size - size
+        size == image_size ? space : [space, 0.0].max
+      end
+
       def align_to_viewport(scale)
         tx = case @align
              when 'none', /\AxMin/
                0
              when NilClass, /\AxMid/
-               (@width - @image.columns * scale) / 2.0
+               free_space(@width, @image.columns * scale) / 2.0
              when /\AxMax/
-               @width - @image.columns * scale
+               free_space(@width, @image.columns * scale)
              else
                0
              end
@@ -175,9 +189,9 @@ module Magick
              when 'none', /YMin\z/
                0
              when NilClass, /YMid\z/
-               (@height - @image.rows * scale) / 2.0
+               free_space(@height, @image.rows * scale) / 2.0
              when /YMax\z/
-               @height - @image.rows * scale
+               free_space(@height, @image.rows * scale)
              else
                0
              end
@@ -238,7 +252,7 @@ module Magick
           height = @image.rows
         end
         tx, ty = align_to_viewport(scale)
-        gc.composite(@x + tx, @y + ty, width * scale, height * scale, @image)
+        gc.composite(@x + tx, @y + ty, drawable_size(width * scale), drawable_size(height * scale), @image)
       end
 
       def init_viewbox

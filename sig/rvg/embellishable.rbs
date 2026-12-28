@@ -117,6 +117,8 @@ module Magick
 
       private
 
+      def drawable_size: (Float size) -> Float
+      def free_space: (Float viewport_size, Float image_size) -> Float
       def align_to_viewport: (real scale) -> [Numeric?, Numeric?]
       def too_large_to_scale?: (Float scale) -> bool
       def drawable_from_part?: () -> bool
