@@ -671,6 +671,7 @@ module Magick
           concat_matrix
           nil
         end
+        alias skewX skewx
 
         def skewy(degrees)
           degrees = Magick::RVG.convert_one_to_float(degrees)
@@ -680,6 +681,7 @@ module Magick
           concat_matrix
           nil
         end
+        alias skewY skewy
 
         def stroke_width(width)
           width = Magick::RVG.convert_one_to_float(width)

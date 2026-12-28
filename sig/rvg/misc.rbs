@@ -136,8 +136,10 @@ module Magick
         def shadow: () -> Magick::Draw?
         def skewx: (magick_real degrees) -> nil
                  | ...
+        alias skewX skewx
         def skewy: (magick_real degrees) -> nil
                  | ...
+        alias skewY skewy
         def stroke_width: (magick_real width) -> nil
         def text: (magick_real x, magick_real y, string text) -> void
         def text_anchor: (interned anchor) -> nil
