@@ -416,6 +416,182 @@ module Magick
         end
       end # class TextAttributes
 
+      # ImageMagick has only one clipping path for the whole image. It removes the path at the end of the
+      # graphic context that has it, and does not go back to the one around it. So this class closes the
+      # contexts inside of the outer path and opens them again before the next shape.
+      class ClipPathRestorer
+        # ImageMagick 7.1.2-37 and 6.9.13-62 raise an error if the masks and patterns of an image cost more
+        # than this. Each one costs 1 for every MASK_PIXELS pixels.
+        MAX_COST = 4096
+        MASK_PIXELS = 512 * 512
+
+        SHAPE = /\A(?:circle|ellipse|image|line|path|polygon|polyline|rectangle|roundrectangle|text) /n
+        PAINT = /\A(?:fill|stroke) "(.+)"/n
+
+        class Context
+          attr_reader :primitives, :clip_path, :masks
+          attr_accessor :clipped_by, :pattern_cost
+
+          def initialize(parent = nil)
+            @parent = parent
+            @clip_path = parent&.clip_path
+            @clipped_by = parent&.clipped_by
+            @primitives = []
+            @masks = 0
+            @pattern_cost = 0
+          end
+
+          def own_clip_path?
+            @clip_path != @parent&.clip_path
+          end
+
+          # The last path replaces the ones before it.
+          def add_clip_path(clip_path)
+            @primitives.delete("clip-path #{@clip_path}")
+            @primitives << "clip-path #{clip_path}"
+            @clip_path = clip_path
+            @masks = 2
+          end
+        end
+
+        # What is drawn on the same image: the canvas, a pattern or a clipping path.
+        class Layer
+          attr_reader :contexts
+          attr_accessor :name, :area, :drawn_path, :masks, :pattern_cost
+
+          def initialize(area = 0)
+            @area = area
+            @contexts = [Context.new]
+            @masks = 0
+            @pattern_cost = 0
+          end
+
+          def cost
+            (@masks * [@area.fdiv(MASK_PIXELS).ceil, 1].max) + @pattern_cost
+          end
+        end
+        private_constant :MAX_COST, :MASK_PIXELS, :SHAPE, :PAINT, :Context, :Layer
+
+        def initialize(area)
+          @layers = [Layer.new(area)]
+          @pattern_costs = {}
+          @bounding_box_paths = Set.new
+          @restored = []
+          @reopened = false
+        end
+
+        # Returns nil if the primitives can stay as they are, or if ImageMagick would refuse the result.
+        def restore(primitives)
+          primitives.each do |primitive|
+            add(primitive)
+            return nil if @layers.last.cost > MAX_COST
+          end
+          @restored if @reopened
+        end
+
+        private
+
+        def add(primitive)
+          layer = @layers.last
+          context = layer.contexts.last
+          if primitive == :forget_clip_path
+            context.clipped_by = nil
+            return
+          end
+
+          # The text in a primitive can have any encoding.
+          command = primitive.b
+          # ImageMagick draws a pattern when it is set. Opening its context again later would draw it twice.
+          reopen_contexts if SHAPE.match?(command) || @pattern_costs.key?(command[PAINT, 1])
+          @restored << primitive
+
+          case command
+          when 'push defs'
+            @layers.push(Layer.new)
+          when 'pop defs'
+            @layers.pop
+          when /\Apush pattern (\S+) \S+ \S+ (\S+) (\S+)/n
+            layer.name = ::Regexp.last_match(1)
+            layer.area = (::Regexp.last_match(2).to_f + 0.5).floor * (::Regexp.last_match(3).to_f + 0.5).floor
+            layer.masks += 1
+          when 'pop pattern'
+            @pattern_costs[layer.name] = layer.cost
+          when /\Apush clip-path (.+)/n
+            layer.name = ::Regexp.last_match(1)
+          when 'clip-units objectBoundingBox'
+            @bounding_box_paths << layer.name
+          when 'push graphic-context'
+            layer.contexts.push(Context.new(context))
+          when 'pop graphic-context'
+            layer.contexts.pop
+          when SHAPE
+            add_shape(layer, context) if context.own_clip_path?
+          when /\Aclip-path (.+)/n
+            context.add_clip_path(::Regexp.last_match(1))
+            # The bounding box is only known while the shape that has the path is drawn.
+            context.clipped_by = @bounding_box_paths.include?(context.clip_path) ? nil : context
+            layer.drawn_path = context
+            layer.masks += 2
+          when PAINT
+            context.primitives << primitive
+            cost = @pattern_costs.fetch(::Regexp.last_match(1), 0)
+            context.pattern_cost += cost
+            layer.pattern_cost += cost
+          else
+            context.primitives << primitive
+          end
+        end
+
+        # ImageMagick draws the path once more before the shape, with the current style.
+        def add_shape(layer, context)
+          layer.masks += 1
+          layer.drawn_path = context
+          context.add_clip_path(context.clip_path)
+        end
+
+        def reopen_contexts
+          layer = @layers.last
+          clipped_by = layer.contexts.last.clipped_by
+          return if clipped_by.nil? || clipped_by.equal?(layer.drawn_path)
+
+          contexts = layer.contexts.drop(layer.contexts.index(clipped_by))
+          contexts.length.times { @restored << 'pop graphic-context' }
+          contexts.each { |context| @restored.push('push graphic-context', *context.primitives) }
+          layer.masks += contexts.sum(&:masks)
+          layer.pattern_cost += contexts.sum(&:pattern_cost)
+          layer.drawn_path = clipped_by
+          @reopened = true
+        end
+      end # class ClipPathRestorer
+
+      class ClippedDraw < Magick::Draw
+        def initialize
+          super
+          @primitives = []
+        end
+
+        def primitive(primitive)
+          super
+          @primitives << primitive
+          self
+        end
+
+        # Call this if the current clipping path does not cut anything off.
+        def forget_clip_path
+          @primitives << :forget_clip_path
+        end
+
+        def draw(image)
+          primitives = ClipPathRestorer.new(image.columns * image.rows).restore(@primitives)
+          return super if primitives.nil?
+
+          restored = Magick::Draw.new
+          primitives.each { |primitive| restored.primitive(primitive) }
+          restored.draw(image)
+          self
+        end
+      end # class ClippedDraw
+
       class GraphicContext
         FONT_STRETCH = {
           normal: Magick::NormalStretch,
@@ -504,10 +680,11 @@ module Magick
         attr_reader :gc, :text_attrs
 
         def initialize
-          @gc = Magick::Draw.new
+          @gc = ClippedDraw.new
           @shadow = []
           @shadow << Magick::Draw.new
           @text_attrs = TextAttributes.new
+          @pattern_count = 0
           init_matrix
         end
 
@@ -599,6 +776,12 @@ module Magick
         def letter_spacing(value)
           @text_attrs.letter_spacing = Magick::RVG.convert_one_to_float(value)
           nil
+        end
+
+        # Every use of a pattern needs its own name, because its text uses the style of the element.
+        def new_pattern_name
+          @pattern_count += 1
+          "pattern#{@pattern_count}"
         end
 
         # ImageMagick draws the content of a pattern without the transformations around it.
