@@ -122,7 +122,6 @@ DEFINE_GVL_STUB6(GetVirtualPixels, const Image *, const ssize_t, const ssize_t, 
 DEFINE_GVL_STUB4(ImageToBlob, const ImageInfo *, Image *, size_t *, ExceptionInfo *);
 DEFINE_GVL_STUB2(MagnifyImage, const Image *, ExceptionInfo *);
 DEFINE_GVL_STUB2(MinifyImage, const Image *, ExceptionInfo *);
-DEFINE_GVL_STUB5(MotionBlurImage, const Image *, const double, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB2(PingImage, const ImageInfo *, ExceptionInfo *);
 DEFINE_GVL_STUB3(PreviewImage, const Image *, const PreviewType, ExceptionInfo *);
 DEFINE_GVL_STUB2(ReadImage, const ImageInfo *, ExceptionInfo *);
@@ -190,6 +189,7 @@ DEFINE_GVL_STUB5(LevelizeImage, Image *, const double, const double, const doubl
 DEFINE_GVL_STUB4(LinearStretchImage, Image *, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB3(ModulateImage, Image *, const char *, ExceptionInfo *);
 DEFINE_GVL_STUB5(MorphologyImage, const Image *, const MorphologyMethod, const ssize_t, const KernelInfo *, ExceptionInfo *);
+DEFINE_GVL_STUB5(MotionBlurImage, const Image *, const double, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB3(NegateImage, Image *, const MagickBooleanType, ExceptionInfo *);
 DEFINE_GVL_STUB2(NormalizeImage, Image *, ExceptionInfo *);
 DEFINE_GVL_STUB4(OilPaintImage, const Image *, const double, const double, ExceptionInfo *);
@@ -205,6 +205,7 @@ DEFINE_GVL_STUB4(RemapImage, const QuantizeInfo *, Image *, const Image *, Excep
 DEFINE_GVL_STUB5(ResampleImage, const Image *, const double, const double, const FilterType, ExceptionInfo *);
 DEFINE_GVL_STUB2(ResetImagePixels, Image *, ExceptionInfo *);
 DEFINE_GVL_STUB5(ResizeImage, const Image *, const size_t, const size_t, const FilterType, ExceptionInfo *);
+DEFINE_GVL_STUB3(RotationalBlurImage, const Image *, const double, ExceptionInfo *);
 DEFINE_GVL_STUB6(SegmentImage, Image *, const ColorspaceType, const MagickBooleanType, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB5(SelectiveBlurImage, const Image *, const double, const double, const double, ExceptionInfo *);
 DEFINE_GVL_STUB3(SeparateImage, const Image *, const ChannelType, ExceptionInfo *);
@@ -329,15 +330,9 @@ DEFINE_GVL_STUB2(WhiteThresholdImage, Image *, const char *);
 DEFINE_GVL_STUB2(WriteImage, const ImageInfo *, Image *);
 #endif
 
-DEFINE_GVL_STUB3(RotationalBlurImage, const Image *, const double, ExceptionInfo *);
 DEFINE_GVL_STUB6(GetCacheViewAuthenticPixels, CacheView *, const ssize_t, const ssize_t, const size_t, const size_t, ExceptionInfo *);
 DEFINE_GVL_STUB6(GetCacheViewVirtualPixels, const CacheView *, const ssize_t, const ssize_t, const size_t, const size_t, ExceptionInfo *);
 DEFINE_GVL_STUB2(SyncCacheViewAuthenticPixels, CacheView *, ExceptionInfo *);
-
-#if defined(IMAGEMAGICK_7)
-#else
-DEFINE_GVL_STUB4(RotationalBlurImageChannel, const Image *, const ChannelType, const double, ExceptionInfo *);
-#endif
 
 // A copy of the image that shares its pixels and blob, for a call to change in
 // place of the image, which others may share. If the copy fails, release(ptr)
@@ -11707,8 +11702,53 @@ Image_montage(VALUE self)
 }
 
 
-// aliases for common use of structure types; MotionBlurImage, SketchImage
-typedef GVL_STRUCT_TYPE(MotionBlurImage) GVL_STRUCT_TYPE(motion_blur);
+#if !defined(IMAGEMAGICK_7)
+/**
+ * Check whether MotionBlurImage and RotationalBlurImageChannel can blur the image. They read the
+ * black channel of a CMYK image without checking that it exists. A pinged TIFF image has none.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @param exception the exception
+ * @return true if the image can be blurred
+ */
+static bool
+can_blur(const Image *image, ExceptionInfo *exception)
+{
+    if (image->colorspace != CMYKColorspace)
+    {
+        return true;
+    }
+
+    CacheView *view = AcquireVirtualCacheView(image, exception);
+    bool has_black = GetCacheViewVirtualPixels(view, 0, 0, 1, 1, exception) && GetCacheViewVirtualIndexQueue(view);
+    DestroyCacheView(view);
+    return has_black;
+}
+
+
+static Image *
+motion_blur_image(const Image *image, const double radius, const double sigma, const double angle, ExceptionInfo *exception)
+{
+    return can_blur(image, exception) ? MotionBlurImage(image, radius, sigma, angle, exception) : NULL;
+}
+
+DEFINE_GVL_STUB5(motion_blur_image, const Image *, const double, const double, const double, ExceptionInfo *);
+
+
+static Image *
+radial_blur_image(const Image *image, const ChannelType channels, const double angle, ExceptionInfo *exception)
+{
+    return can_blur(image, exception) ? RotationalBlurImageChannel(image, channels, angle, exception) : NULL;
+}
+
+DEFINE_GVL_STUB4(radial_blur_image, const Image *, const ChannelType, const double, ExceptionInfo *);
+#endif
+
+
+// aliases for common use of structure types; MotionBlurImage, motion_blur_image, SketchImage
+typedef GVL_STRUCT_TYPE(SketchImage) GVL_STRUCT_TYPE(motion_blur);
 
 /**
  * Called from Image_motion_blur and Image_sketch.
@@ -11777,7 +11817,11 @@ VALUE
 Image_motion_blur(int argc, VALUE *argv, VALUE self)
 {
     rm_check_readable(self);
+#if defined(IMAGEMAGICK_7)
     return motion_blur(argc, argv, self, GVL_FUNC(MotionBlurImage));
+#else
+    return motion_blur(argc, argv, self, GVL_FUNC(motion_blur_image));
+#endif
 }
 
 
@@ -13643,7 +13687,11 @@ Image_radial_blur(VALUE self, VALUE angle_obj)
     image = rm_check_readable(self);
     exception = AcquireExceptionInfo();
 
+#if defined(IMAGEMAGICK_7)
     DECLARE_GVL_CALL(call, RotationalBlurImage, image, angle, exception);
+#else
+    DECLARE_GVL_CALL(call, radial_blur_image, image, DefaultChannels, angle, exception);
+#endif
     new_image = call.read(self).release(exception).run<Image *>();
     rm_check_exception(exception, new_image, DestroyOnError);
     DestroyExceptionInfo(exception);
@@ -13697,7 +13745,7 @@ Image_radial_blur_channel(int argc, VALUE *argv, VALUE self)
     CHANGE_RESULT_CHANNEL_MASK(new_image);
     END_CHANNEL_CLONE(masked);
 #else
-    DECLARE_GVL_CALL(call, RotationalBlurImageChannel, image, channels, angle, exception);
+    DECLARE_GVL_CALL(call, radial_blur_image, image, channels, angle, exception);
     new_image = call.read(self).release(exception).run<Image *>();
 #endif
     rm_check_exception(exception, new_image, DestroyOnError);

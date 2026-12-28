@@ -49,6 +49,26 @@ RSpec.describe Magick::Image, '#ping' do
     end
   end
 
+  # Regression: A pinged CMYK TIFF image has no black channel on ImageMagick 6. These calls crashed.
+  it 'returns an image of a CMYK TIFF file that cannot be blurred on ImageMagick 6', if: Magick::IMAGEMAGICK_VERSION.start_with?('6.') do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'cmyk.tiff')
+      source = described_class.new(16, 12)
+      source.colorspace = Magick::CMYKColorspace
+      source.write(path)
+      image = described_class.ping(path).first
+
+      expect(image.colorspace).to eq(Magick::CMYKColorspace)
+      expect { image.motion_blur }.to raise_error(RuntimeError, /failed to return a result/)
+      expect { image.radial_blur(10) }.to raise_error(RuntimeError, /failed to return a result/)
+      expect { image.radial_blur_channel(10) }.to raise_error(RuntimeError, /failed to return a result/)
+
+      expect(source.motion_blur).to be_instance_of(described_class)
+      expect(source.radial_blur(10)).to be_instance_of(described_class)
+      expect(source.radial_blur_channel(10)).to be_instance_of(described_class)
+    end
+  end
+
   it "frees the images it read when one of its calls is interrupted" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "image.miff")
