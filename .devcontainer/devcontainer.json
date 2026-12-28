@@ -3,7 +3,7 @@
   "build": {
     "dockerfile": "Dockerfile",
     "args": {
-      "RUBY_VERSION": "4.0.9",
+      "RUBY_VERSION": "4.1.0",
       "IMAGEMAGICK_VERSION": "7.1.2-39"
     }
   },
