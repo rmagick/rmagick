@@ -510,21 +510,29 @@ Montage_texture_eq(VALUE self, VALUE texture)
 
 
 /**
- * Check the number of tiles in a tile geometry.
+ * Check the size of a tile geometry and the number of tiles in it.
  *
  * No Ruby usage (internal function)
  *
  * @param tile the tile geometry
- * @throw ArgumentError if there are too many tiles
+ * @throw ArgumentError if the string is too long or there are too many tiles
  */
 static void
-check_tile_count(const char *tile)
+check_tile(const char *tile)
 {
     // MontageImages() divides by columns * rows, which can overflow to 0, and loops that many times
-    // without a way to interrupt it.
+    // without a way to interrupt it. It also parses the string again for each row.
     static const size_t MAX_TILES = 1000000;
+    static const size_t MAX_TILE_SIZE = 100;
+    size_t size = strlen(tile);
     size_t columns = 0, rows = 0;
     ssize_t x, y;
+
+    if (size > MAX_TILE_SIZE)
+    {
+        rb_raise(rb_eArgError, "tile must not be longer than %" RMIuSIZE " bytes (%" RMIuSIZE " bytes given)",
+                 MAX_TILE_SIZE, size);
+    }
 
     GetGeometry(tile, &x, &y, &columns, &rows);
     // A missing value is 0. MontageImages() computes it from the number of images.
@@ -533,8 +541,7 @@ check_tile_count(const char *tile)
 
     if (columns > MAX_TILES / rows)
     {
-        rb_raise(rb_eArgError, "tile must not have more than %" RMIuSIZE " tiles (%" RMIuSIZE "x%" RMIuSIZE " given)",
-                 MAX_TILES, columns, rows);
+        rb_raise(rb_eArgError, "tile must not have more than %" RMIuSIZE " tiles (%s given)", MAX_TILES, tile);
     }
 }
 
@@ -545,11 +552,12 @@ check_tile_count(const char *tile)
  * - The tile is a string in the form:
  *      <columns>x<rows>
  *   or a Geometry object
- * - The number of columns multiplied by the number of rows must not be more than 1000000.
+ * - The number of columns multiplied by the number of rows must not be more than 1000000, and the
+ *   string must not be longer than 100 bytes.
  *
  * @param tile_arg [Magick::Geometry, String] the tile geometry
  * @return [Magick::Geometry, String] the given tile geometry
- * @raise [ArgumentError] if there are more than 1000000 tiles
+ * @raise [ArgumentError] if there are more than 1000000 tiles or the string is longer than 100 bytes
  * @see https://www.imagemagick.org/Magick++/Geometry.html
  */
 VALUE
@@ -561,7 +569,7 @@ Montage_tile_eq(VALUE self, VALUE tile_arg)
     montage = get_writable_montage(self);
     tile = rb_String(tile_arg);
     const char *tile_str = StringValueCStr(tile);
-    check_tile_count(tile_str);
+    check_tile(tile_str);
     magick_clone_string(&montage->info->tile, tile_str);
 
     RB_GC_GUARD(tile);

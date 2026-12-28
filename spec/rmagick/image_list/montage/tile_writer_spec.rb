@@ -32,8 +32,16 @@ RSpec.describe Magick::ImageList::Montage, '#tile=' do
       '4294967296x4294967296',
       Magick::Geometry.new(4_294_967_296, 4_294_967_296)
     ].each do |tile|
-      expect { montage.tile = tile }.to raise_error(ArgumentError, /tile must not have more than 1000000 tiles/)
+      expect { montage.tile = tile }.to raise_error(ArgumentError, "tile must not have more than 1000000 tiles (#{tile} given)")
     end
+  end
+
+  # Regression: ImageMagick parses the string for each row, which took minutes for a long string.
+  it 'raises an error if the string is longer than 100 bytes' do
+    montage = described_class.new
+
+    expect { montage.tile = "#{' ' * 97}4x9" }.not_to raise_error
+    expect { montage.tile = "#{' ' * 98}4x9" }.to raise_error(ArgumentError, 'tile must not be longer than 100 bytes (101 bytes given)')
   end
 
   it 'keeps the previous tile if it raises an error' do

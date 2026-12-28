@@ -1147,8 +1147,8 @@ i = Magick::ImageList.new("images/Button_A.gif", "images/Button_B.gif")
             the tiles do not fit, <code>montage</code> creates multiple composite images.
           </p>
           <p>
-            The number of columns multiplied by the number of rows must not be more than 1000000. Otherwise, <code>tile=</code> raises an
-            <code>ArgumentError</code>.
+            The number of columns multiplied by the number of rows must not be more than 1000000, and the string must not be longer than 100 bytes.
+            Otherwise, <code>tile=</code> raises an <code>ArgumentError</code>.
           </p>
         </dd>
 
