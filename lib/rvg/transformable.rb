@@ -105,8 +105,9 @@ module Magick
         self
       end
 
-      # Skew the X-axis. ImageMagick shears by sin(<tt>angle</tt>), not
-      # tan(<tt>angle</tt>) as SVG does, so the result differs from SVG's skewX.
+      # Skew the X-axis. ImageMagick 7.1.2-37 and later shear by
+      # tan(<tt>angle</tt>), as SVG does. Older versions shear by
+      # sin(<tt>angle</tt>), so the result differs from SVG's skewX.
       def skewX(angle)
         begin
           @transforms << [:skewx, [Float(angle)]]
@@ -117,8 +118,9 @@ module Magick
         self
       end
 
-      # Skew the Y-axis. ImageMagick shears by -tan(<tt>angle</tt>/2), not
-      # tan(<tt>angle</tt>) as SVG does, so the result differs from SVG's skewY.
+      # Skew the Y-axis. ImageMagick 7.1.2-37 and later shear by
+      # tan(<tt>angle</tt>), as SVG does. Older versions shear by
+      # -tan(<tt>angle</tt>/2), so the result differs from SVG's skewY.
       def skewY(angle)
         begin
           @transforms << [:skewy, [Float(angle)]]
