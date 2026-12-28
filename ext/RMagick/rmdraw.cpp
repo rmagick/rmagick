@@ -1404,6 +1404,7 @@ Draw_draw(VALUE self, VALUE image_arg)
     MagickDraw *draw;
     Image *image;
     DrawInfo *info;
+    VALUE primitives;
     char *primitive;
 #if defined(IMAGEMAGICK_7)
     ExceptionInfo *exception;
@@ -1419,9 +1420,12 @@ Draw_draw(VALUE self, VALUE image_arg)
         rb_raise(rb_eArgError, "nothing to draw");
     }
     primitive = StringValueCStr(draw->primitives);
+    // clone_draw_info can start a compaction, which moves the string unless the C stack refers to it.
+    primitives = draw->primitives;
 
     info = clone_draw_info(self, draw, image_arg);
     magick_clone_string(&info->primitive, primitive);
+    RB_GC_GUARD(primitives);
 
 #if defined(IMAGEMAGICK_7)
     exception = AcquireExceptionInfo();
