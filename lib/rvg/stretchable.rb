@@ -36,68 +36,45 @@ module Magick
     module Stretchable
       private
 
-      # Scale to fit
-      def set_viewbox_none(width, height)
-        sx = 1.0
-        sy = 1.0
-
-        sx = width / @vbx_width if @vbx_width
-        sy = height / @vbx_height if @vbx_height
-
-        [sx, sy]
-      end
-
       # Use align attribute to compute x- and y-offset from viewport's upper-left corner.
-      def align_to_viewport(width, height, sx, sy)
+      # The arguments are the space that the scaled viewbox leaves in the viewport.
+      def align_to_viewport(free_width, free_height)
         tx = case @align
              when /\AxMin/
                0
              when NilClass, /\AxMid/
-               (width - @vbx_width * sx) / 2.0
+               free_width / 2.0
              when /\AxMax/
-               width - @vbx_width * sx
+               free_width
              end
 
         ty = case @align
              when /YMin\z/
                0
              when NilClass, /YMid\z/
-               (height - @vbx_height * sy) / 2.0
+               free_height / 2.0
              when /YMax\z/
-               height - @vbx_height * sy
+               free_height
              end
         [tx, ty]
       end
 
-      # Scale to smaller viewbox dimension
-      def set_viewbox_meet(width, height)
-        sx = sy = [width / @vbx_width, height / @vbx_height].min
-        [sx, sy]
-      end
-
-      # Scale to larger viewbox dimension
-      def set_viewbox_slice(width, height)
-        sx = sy = [width / @vbx_width, height / @vbx_height].max
-        [sx, sy]
-      end
-
       # Establish the viewbox as necessary
       def add_viewbox_primitives(width, height, gc)
-        @vbx_width  ||= width
-        @vbx_height ||= height
-        @vbx_x ||= 0.0
-        @vbx_y ||= 0.0
+        # Do not store the defaults, because #use can change the width and height after a drawing.
+        vbx_x = @vbx_x || 0.0
+        vbx_y = @vbx_y || 0.0
+        vbx_width = @vbx_width || width
+        vbx_height = @vbx_height || height
 
+        sx = width / vbx_width
+        sy = height / vbx_height
         if @align == 'none'
-          sx, sy = set_viewbox_none(width, height)
           tx = 0
           ty = 0
-        elsif @meet_or_slice == 'meet'
-          sx, sy = set_viewbox_meet(width, height)
-          tx, ty = align_to_viewport(width, height, sx, sy)
         else
-          sx, sy = set_viewbox_slice(width, height)
-          tx, ty = align_to_viewport(width, height, sx, sy)
+          sx = sy = @meet_or_slice == 'meet' ? [sx, sy].min : [sx, sy].max
+          tx, ty = align_to_viewport(width - (vbx_width * sx), height - (vbx_height * sy))
         end
 
         # Establish clipping path around the current viewport
@@ -112,7 +89,7 @@ module Magick
         # Scale viewbox as necessary
         gc.scale(sx, sy) if (sx - 1.0).abs > Float::EPSILON || (sy - 1.0).abs > Float::EPSILON
         # Add a scaled translation if non-0 origin
-        gc.translate(-@vbx_x, -@vbx_y) if @vbx_x.abs != 0.0 || @vbx_y.abs != 0
+        gc.translate(-vbx_x, -vbx_y) if vbx_x.abs != 0.0 || vbx_y.abs != 0
       end
 
       def initialize(*_args)
