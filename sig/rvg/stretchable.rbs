@@ -18,10 +18,10 @@ module Magick
     # The methods in this module describe the user-coordinate space.
     # RVG and Pattern objects are stretchable.
     module Stretchable
-      @vbx_width: Float
-      @vbx_height: Float
-      @vbx_x: Float
-      @vbx_y: Float
+      @vbx_width: Float?
+      @vbx_height: Float?
+      @vbx_x: Float?
+      @vbx_y: Float?
       @meet_or_slice: String
       @align: String
 
@@ -29,17 +29,9 @@ module Magick
 
       private
 
-      # Scale to fit
-      def set_viewbox_none: (Integer | Float width, Integer | Float height) -> [Integer | Float, Integer | Float]
-
       # Use align attribute to compute x- and y-offset from viewport's upper-left corner.
-      def align_to_viewport: (Integer | Float width, Integer | Float height, Integer | Float sx, Integer | Float sy) -> [(Integer | Float)?, (Integer | Float)?]
-
-      # Scale to smaller viewbox dimension
-      def set_viewbox_meet: (Integer | Float width, Integer | Float height) -> [(Integer | Float)?, (Integer | Float)?]
-
-      # Scale to larger viewbox dimension
-      def set_viewbox_slice: (Integer | Float width, Integer | Float height) -> [(Integer | Float)?, (Integer | Float)?]
+      # The arguments are the space that the scaled viewbox leaves in the viewport.
+      def align_to_viewport: (Integer | Float free_width, Integer | Float free_height) -> [(Integer | Float)?, (Integer | Float)?]
 
       # Establish the viewbox as necessary
       def add_viewbox_primitives: (Integer | Float width, Integer | Float height, Utility::GraphicContext gc) -> void

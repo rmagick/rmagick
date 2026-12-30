@@ -33,4 +33,41 @@ describe Magick::RVG, '#draw' do
     expect(from_cropped.export_pixels).to eq(from_plain.export_pixels)
     expect([from_cropped.page, cropped.page]).to all(eq(Magick::Rectangle.new(200, 200, 20, 10)))
   end
+
+  # Regression: Drawing an RVG without a viewbox set the viewbox to the size of the RVG.
+  it 'does not change how the RVG is drawn by #use with another size' do
+    sizes = [[20, 10], [80, 90]]
+    [nil, 'none'].each do |align|
+      inner = described_class.new(40, 30) { |canvas| canvas.rect(20, 10).styles(fill: 'red') }
+      inner.preserve_aspect_ratio(align) if align
+      draw_in_sizes = lambda do
+        sizes.map do |width, height|
+          described_class.new(80, 90) { |canvas| canvas.use(inner, 0, 0, width, height) }.draw.export_pixels
+        end
+      end
+
+      expected = draw_in_sizes.call
+      inner.draw
+
+      expect(draw_in_sizes.call).to eq(expected)
+    end
+  end
+
+  it 'scales and aligns the viewbox as #preserve_aspect_ratio says' do
+    {
+      %w[none] => ['scale 6,3'],
+      %w[xMinYMin meet] => ['scale 3,3'],
+      %w[xMidYMid meet] => ['translate 15,0', 'scale 3,3'],
+      %w[xMaxYMax meet] => ['translate 30,0', 'scale 3,3'],
+      %w[xMinYMin slice] => ['scale 6,6'],
+      %w[xMidYMid slice] => ['translate 0,-15', 'scale 6,6'],
+      %w[xMaxYMax slice] => ['translate 0,-30', 'scale 6,6']
+    }.each do |arguments, transforms|
+      rvg = described_class.new(60, 30).viewbox(0, 0, 10, 10).preserve_aspect_ratio(*arguments)
+      gc = Magick::RVG::Utility::GraphicContext.new
+      rvg.add_outermost_primitives(gc)
+
+      expect(gc.inspect.lines(chomp: true).grep(/\A(translate|scale) /)).to eq(transforms)
+    end
+  end
 end
