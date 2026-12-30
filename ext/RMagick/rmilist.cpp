@@ -200,10 +200,95 @@ ImageList_append(VALUE self, VALUE stack_arg)
 }
 
 
+#if !defined(IMAGEMAGICK_7)
+enum BlackState
+{
+    BlackUnreadable,
+    BlackMissing,
+    BlackPresent
+};
+
+/**
+ * Check whether an image has a black channel. A pinged image can have no readable pixels at all.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param image the image
+ * @return the state of the black channel
+ */
+static BlackState
+black_state(const Image *image)
+{
+    ExceptionInfo *exception = AcquireExceptionInfo();
+    CacheView *view = AcquireVirtualCacheView(image, exception);
+    BlackState black = BlackUnreadable;
+
+    if (GetCacheViewVirtualPixels(view, 0, 0, 1, 1, exception))
+    {
+        black = GetCacheViewVirtualIndexQueue(view) ? BlackPresent : BlackMissing;
+    }
+    DestroyCacheView(view);
+    DestroyExceptionInfo(exception);
+
+    return black;
+}
+
+
+/**
+ * Check whether EvaluateImages can average the images. It clones the image with the most channels for
+ * the result. If that is a CMYK image, it reads the black channel of every image.
+ *
+ * No Ruby usage (internal function)
+ *
+ * @param images the images
+ * @return false if EvaluateImages would read a black channel that does not exist
+ */
+static bool
+can_average(const Image *images)
+{
+    const Image *canvas = images;
+    int most_channels = 0;
+
+    for (const Image *image = images; image; image = GetNextImageInList(image))
+    {
+        int channels = 3 + (image->matte ? 1 : 0) + (image->colorspace == CMYKColorspace ? 1 : 0);
+        if (channels > most_channels)
+        {
+            most_channels = channels;
+            canvas = image;
+        }
+    }
+
+    if (canvas->colorspace != CMYKColorspace)
+    {
+        return true;
+    }
+
+    for (const Image *image = images; image; image = GetNextImageInList(image))
+    {
+        switch (black_state(image))
+        {
+        case BlackUnreadable:
+            // EvaluateImages does not read the images after this one.
+            return true;
+        case BlackMissing:
+            return false;
+        case BlackPresent:
+            break;
+        }
+    }
+
+    return true;
+}
+#endif
+
+
 /**
  * Average all images together
  *
  * @return [Magick::Image] a frame object for the averaged image
+ * @raise [ArgumentError] on ImageMagick 6, if the result is a CMYK image and one of the images has no
+ *   black channel
  */
 VALUE
 ImageList_average(VALUE self)
@@ -214,6 +299,15 @@ ImageList_average(VALUE self)
     // Convert the images array to an images sequence.
     VALUE linked;
     images = images_from_imagelist(self, &linked);
+
+#if !defined(IMAGEMAGICK_7)
+    if (!can_average(images))
+    {
+        rm_split(images);
+        RB_GC_GUARD(linked);
+        rb_raise(rb_eArgError, "the images must have the same colorspace to average CMYK images");
+    }
+#endif
 
     exception = AcquireExceptionInfo();
     DECLARE_GVL_CALL(call, EvaluateImages, images, MeanEvaluateOperator, exception);
