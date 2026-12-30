@@ -7,9 +7,13 @@ describe Magick::RVG, '#text' do
       element = canvas.text(10, 30, text)
       element.styles(**styles) unless styles.empty?
     end
+    text_primitives(rvg).map { |line| line.chomp.split(' ', 3).last }
+  end
+
+  def text_primitives(rvg)
     gc = Magick::RVG::Utility::GraphicContext.new
     rvg.add_outermost_primitives(gc)
-    gc.inspect.lines.grep(/\Atext /).map { |line| line.chomp.split(' ', 3).last }
+    gc.inspect.lines.grep(/\Atext /)
   end
 
   # The same operand, quoted by Magick::Draw#text alone.
@@ -38,5 +42,36 @@ describe Magick::RVG, '#text' do
 
   it 'quotes vertical text exactly once' do
     expect(text_tokens("x\\", writing_mode: 'tb')).to eq([draw_token('x'), draw_token("\\")])
+  end
+
+  # Regression: Each drawing started where the previous one had ended.
+  it 'draws the text in the same place each time' do
+    rvg = described_class.new(300, 60) do |canvas|
+      canvas.text(10, 30, 'one') do |text|
+        text.tspan('two').d(0, 5)
+        text.tspan('three')
+      end
+    end
+
+    first = text_primitives(rvg)
+    one, two, three = first.map { |line| line.split[1].split(',').map { |value| Float(value) } }
+
+    expect(one).to eq([10, 30])
+    expect(two).to match([a_value > one[0], 35])
+    expect(three).to match([a_value > two[0], 35])
+    expect(text_primitives(rvg)).to eq(first)
+  end
+
+  it 'draws the text of a pattern in the same place for each shape' do
+    pattern = Magick::RVG::Pattern.new(40, 40) { |canvas| canvas.text(2, 30, 'one') }
+    rvg = described_class.new(100, 50) do |canvas|
+      canvas.rect(40, 40).styles(fill: pattern)
+      canvas.rect(40, 40, 50, 0).styles(fill: pattern)
+    end
+
+    first, second = text_primitives(rvg)
+
+    expect(first).to start_with('text 2,30 ')
+    expect(second).to eq(first)
   end
 end

@@ -5,6 +5,14 @@
 # Text-related classes
 module Magick
   class RVG
+    # @private
+    class TextCursor < Struct[Float]
+      attr_accessor x: Float
+      attr_accessor y: Float
+
+      def self.new: (Float x, Float y) -> TextCursor
+    end
+
     # Base class for Tspan, Tref and Text.
     class TextBase
       @text: String?
@@ -36,12 +44,15 @@ module Magick
       # We do our own transformations.
       # @private
       def add_primitives: (Utility::GraphicContext gc) -> void
+
+      # @private
+      def add_text_primitives: (Utility::GraphicContext gc, TextCursor cursor) -> void
     end
 
-    # Tspan and Tref shared methods - read/update @cx, @cy in parent Text object.
+    # Tspan and Tref shared methods - cx, cy are those of the parent Text object.
     # @private
     module TextLink
-      def add_primitives: (Utility::GraphicContext gc) -> void
+      def add_text_primitives: (Utility::GraphicContext gc, TextCursor cursor) -> void
       def cx: () -> Float
       def cy: () -> Float
       def cx=: (magick_real x) -> void
