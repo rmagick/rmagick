@@ -6,6 +6,12 @@
 # Text-related classes
 module Magick
   class RVG
+    # The current text position while a Text object is drawn. Each drawing has its own, since a
+    # Pattern or a ClipPath can be drawn many times.
+    # @private
+    TextCursor = Struct.new(:x, :y)
+    private_constant :TextCursor
+
     # Base class for Tspan, Tref and Text.
     class TextBase
       include Stylable
@@ -51,11 +57,16 @@ module Magick
       # We do our own transformations.
       # @private
       def add_primitives(gc)
+        add_text_primitives(gc, TextCursor.new(cx, cy))
+      end
+
+      # @private
+      def add_text_primitives(gc, cursor)
         return if !@text && @tspans.empty?
 
         gc.push
-        x = cx + @dx
-        y = cy + @dy
+        x = cursor.x + @dx
+        y = cursor.y + @dy
         if @rotation != 0
           gc.translate(x, y)
           gc.rotate(@rotation)
@@ -64,31 +75,31 @@ module Magick
         add_style_primitives(gc)
         if @text
           x2, y2 = gc.text(x, y, @text)
-          self.cx = x + x2
-          self.cy = y + y2
+          cursor.x = x + x2
+          cursor.y = y + y2
         end
         @tspans.each do |tspan|
-          tspan.add_primitives(gc)
+          tspan.add_text_primitives(gc, cursor)
         end
         gc.pop
       end
     end # class TextBase
 
-    # Tspan and Tref shared methods - read/update @cx, @cy in parent Text object.
+    # Tspan and Tref shared methods - cx, cy are those of the parent Text object.
     # @private
     module TextLink
-      def add_primitives(gc)
-        @parent.cx = @x if @x
-        @parent.cy = @y if @y
+      def add_text_primitives(gc, cursor)
+        cursor.x = @x if @x
+        cursor.y = @y if @y
         super
       end
 
       def cx
-        @parent.cx
+        @parent ? @parent.cx : 0.0
       end
 
       def cy
-        @parent.cy
+        @parent ? @parent.cy : 0.0
       end
 
       def cx=(x)
