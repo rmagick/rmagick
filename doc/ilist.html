@@ -504,7 +504,10 @@ ilist.animate { |options| options.server_name = "other:0.0" }
     <div class="desc">
       <h4>Description</h4>
 
-      <p>Averages all the images together. Each image in the imagelist must have the same width and height.</p>
+      <p>
+        Averages all the images together. Each image in the imagelist must have the same width and height, and the same colorspace. The images are not converted, so mixing colorspaces
+        gives wrong colors. With ImageMagick 6, averaging a CMYK image with an image in another colorspace can raise an <code>ArgumentError</code>.
+      </p>
 
       <h4>Returns</h4>
 
