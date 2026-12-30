@@ -40,6 +40,17 @@ describe Magick::RVG, '#text' do
     expect { rvg.draw }.not_to raise_error
   end
 
+  it 'draws the text after empty strings' do
+    rvg = described_class.new(300, 60) do |canvas|
+      canvas.text(10, 30, '') do |text|
+        text.tspan('')
+        text.tspan('one')
+      end
+    end
+
+    expect(text_primitives(rvg)).to eq(["text 10,30 'one'\n"])
+  end
+
   it 'quotes vertical text exactly once' do
     expect(text_tokens("x\\", writing_mode: 'tb')).to eq([draw_token('x'), draw_token("\\")])
   end
