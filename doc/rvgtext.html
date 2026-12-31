@@ -375,15 +375,16 @@
           <dt>:word_spacing</dt>
 
           <dd>
-            Specifies an amount of space to be added between each word. This amount is added for each blank between words, so if the words are separated by two
+            Specifies an amount of space to be added between each word. This amount is added for each blank in the text, so if the words are separated by two
             blanks, for example, then twice the additional space is added. The default is 0.
           </dd>
 
           <dd>
             RVG uses this statement to separate words:
-            <strong>words = text.split(::Magick::RVG::WORD_SEP)</strong> You can change the regular expression that RVG uses to determine word breaks by
+            <strong>words = text.split(::Magick::RVG::WORD_SEP, -1)</strong> You can change the regular expression that RVG uses to determine word breaks by
             assigning a new regular expression to the <code>::Magick::RVG::WORD_SEP</code> constant. By default the value of
-            <code>::Magick::RVG::WORD_SEP</code> is <code>/ /</code>.
+            <code>::Magick::RVG::WORD_SEP</code> is <code>/ /</code>. The <code>-1</code> keeps the blanks at the end of the text. RVG omits it if the
+            text ends with a word.
           </dd>
 
           <dt>:glyph_orientation_vertical</dt>

@@ -16,6 +16,10 @@ describe Magick::RVG, '#text' do
     gc.inspect.lines.grep(/\Atext /)
   end
 
+  def last_position(rvg)
+    text_primitives(rvg).last.split[1]
+  end
+
   # The same operand, quoted by Magick::Draw#text alone.
   def draw_token(text)
     draw = Magick::Draw.new
@@ -35,9 +39,11 @@ describe Magick::RVG, '#text' do
   end
 
   it 'draws text that has invalid bytes' do
-    rvg = described_class.new(40, 40) { |canvas| canvas.text(10, 30, "caf\xE9") }
+    [{}, { letter_spacing: 1 }, { writing_mode: 'tb' }].each do |styles|
+      rvg = described_class.new(40, 40) { |canvas| canvas.text(10, 30, "caf\xE9 b").styles(styles) }
 
-    expect { rvg.draw }.not_to raise_error
+      expect { rvg.draw }.not_to raise_error
+    end
   end
 
   it 'draws the text after empty strings' do
@@ -49,6 +55,40 @@ describe Magick::RVG, '#text' do
     end
 
     expect(text_primitives(rvg)).to eq(["text 10,30 'one'\n"])
+  end
+
+  # Regression: Splitting the text into words lost the spaces at the end.
+  it 'counts the spaces at the end of the text' do
+    texts = ['a ', 'a  ', ' ']
+    [{ letter_spacing: 1 }, { word_spacing: 3 }, { writing_mode: 'tb' }, { glyph_orientation_horizontal: 90 }].each do |styles|
+      texts.each do |text|
+        one_text = described_class.new(300, 60) { |canvas| canvas.text(10, 30, "#{text}a").styles(styles) }
+        two_texts = described_class.new(300, 60) { |canvas| canvas.text(10, 30, text).styles(styles).tspan('a') }
+
+        expect(last_position(two_texts)).to eq(last_position(one_text))
+      end
+    end
+  end
+
+  it 'splits the text at WORD_SEP' do
+    [
+      [/ /, 'a b', %w[a b]],
+      [/ /, 'a  ', ['a', '', '']],
+      [/ +/, 'a  ', ['a', '']],
+      [//, 'ab', %w[a b]],
+      [//, 'a ', ['a', ' ']],
+      [/(\b)/, 'ab', ['ab']],
+      [/(?<=\d)/, '12', %w[1 2]],
+      [/ */, 'a ', ['a', '']],
+      [/ /, "\xE9 b ", ["\xE9", 'b', '']],
+      [//, "\u3042b\xE9", ["\u3042", "b\xE9"]],
+      [/\W/, "caf\xE9 b", ["caf\xE9", 'b']]
+    ].each do |separator, text, words|
+      stub_const('Magick::RVG::WORD_SEP', separator)
+      strategy = Magick::RVG::Utility::LRTextStrategy.new(Magick::RVG::Utility::GraphicContext.new)
+
+      expect(strategy.split_words(text)).to eq(words)
+    end
   end
 
   it 'quotes vertical text exactly once' do

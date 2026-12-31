@@ -25,7 +25,8 @@ module Magick
 
         def initialize: (GraphicContext context) -> void
         def glyph_metrics: (Integer | Float glyph_orientation, string glyph) -> [Integer | Float, Integer | Float]
-        def text_rel_coords: (string text) -> [Array[Integer | Float], Array[Integer | Float]]
+        def split_words: (String text) -> Array[String]
+        def text_rel_coords: (String text) -> [Array[Integer | Float], Array[Integer | Float]]
         def shift_baseline: (Integer | Float glyph_orientation, string glyph) -> (Integer | Float)
         def render_glyph: (Integer | Float glyph_orientation, magick_real x, magick_real y, String glyph) -> void
       end
@@ -35,7 +36,7 @@ module Magick
 
         def get_word_spacing: () -> [Integer | Float, 0]
         def get_letter_spacing: (string glyph) -> [Integer | Float, Integer | Float]
-        def render: (Integer | Float x, Integer | Float y, string text) -> [Integer | Float, 0]
+        def render: (Integer | Float x, Integer | Float y, String text) -> [Integer | Float, 0]
       end
 
       class RLTextStrategy < TextStrategy
@@ -47,7 +48,7 @@ module Magick
 
         def get_word_spacing: () -> [0, Integer | Float]
         def get_letter_spacing: (string glyph) -> [Integer | Float, Integer | Float]
-        def render: (Integer | Float x, Integer | Float y, string text) -> [0, Integer | Float]
+        def render: (Integer | Float x, Integer | Float y, String text) -> [0, Integer | Float]
       end
 
       # Handle "easy" text
@@ -203,7 +204,7 @@ module Magick
                  | ...
         alias skewY skewy
         def stroke_width: (magick_real width) -> nil
-        def text: (magick_real x, magick_real y, string text) -> void
+        def text: (magick_real x, magick_real y, String text) -> void
         def text_anchor: (interned anchor) -> nil
         def text_decoration: (interned decoration) -> nil
         def translate: (magick_real tx, magick_real ty) -> nil
