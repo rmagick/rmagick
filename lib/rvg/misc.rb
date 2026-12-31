@@ -86,12 +86,32 @@ module Magick
           end
         end
 
+        def split_words(text)
+          if text.valid_encoding?
+            words = text.split(::Magick::RVG::WORD_SEP)
+            return words if words.any? && text.end_with?(words.last)
+
+            # The -1 keeps the spaces at the end of the text. If the text ends with a word, it would
+            # add a space for a WORD_SEP that matches an empty string, such as //.
+            return text.split(::Magick::RVG::WORD_SEP, -1)
+          end
+
+          # A Regexp cannot match text that has invalid bytes, so split only the parts between them.
+          words = [String.new(encoding: text.encoding)]
+          text.each_char.chunk(&:valid_encoding?).each do |valid, chars|
+            part = chars.join
+            first, *rest = valid ? split_words(part) : [part]
+            words.last << first
+            words.concat(rest)
+          end
+          words
+        end
+
         def text_rel_coords(text)
           y_rel_coords = []
           x_rel_coords = []
           first_word = true
-          words = text.split(::Magick::RVG::WORD_SEP)
-          words.each do |word|
+          split_words(text).each do |word|
             unless first_word
               wx, wy = get_word_spacing
               x_rel_coords << wx
@@ -184,7 +204,7 @@ module Magick
           y += shift_baseline(@ctx.text_attrs.glyph_orientation_horizontal, text[0, 1])
 
           first_word = true
-          text.split(::Magick::RVG::WORD_SEP).each do |word|
+          split_words(text).each do |word|
             x += x_rel_coords.shift unless first_word
             first_word = false
             word.chars.each do |glyph|
@@ -249,7 +269,7 @@ module Magick
           x -= shift_baseline(@ctx.text_attrs.glyph_orientation_vertical, text[0, 1])
 
           first_word = true
-          text.split(::Magick::RVG::WORD_SEP).each do |word|
+          split_words(text).each do |word|
             unless first_word
               y += y_rel_coords.shift
               x_rel_coords.shift
