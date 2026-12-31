@@ -127,6 +127,17 @@ module Magick
           [x_rel_coords, y_rel_coords]
         end
 
+        def anchor_offset(length)
+          case @ctx.text_attrs.text_anchor
+          when :end
+            length
+          when :middle
+            length / 2.0
+          else
+            0
+          end
+        end
+
         def shift_baseline(glyph_orientation, glyph)
           glyph_dimensions = @ctx.shadow.get_type_metrics(glyph)
           x = if glyph_orientation.zero? || glyph_orientation == 180
@@ -183,11 +194,8 @@ module Magick
           # We're handling the anchoring.
           @ctx.gc.push
           @ctx.gc.text_anchor(Magick::StartAnchor)
-          if @ctx.text_attrs.text_anchor == :end
-            x -= dx
-          elsif @ctx.text_attrs.text_anchor == :middle
-            x -= dx / 2
-          end
+          offset = anchor_offset(dx)
+          x -= offset
 
           # Align the first glyph
           case @ctx.text_attrs.glyph_orientation_horizontal
@@ -198,7 +206,8 @@ module Magick
             x_rel_coords << 0
             y -= dy
           when 270
-            x += x_rel_coords[0]
+            x += x_rel_coords.shift
+            x_rel_coords << 0
           end
 
           y += shift_baseline(@ctx.text_attrs.glyph_orientation_horizontal, text[0, 1])
@@ -214,7 +223,7 @@ module Magick
           end
 
           @ctx.gc.pop
-          [dx, 0]
+          [dx - offset, 0]
         end
       end     # class LRTextStrategy
 
@@ -243,11 +252,8 @@ module Magick
           # We're handling the anchoring.
           @ctx.gc.push
           @ctx.gc.text_anchor(Magick::StartAnchor)
-          if @ctx.text_attrs.text_anchor == :end
-            y -= dy
-          elsif @ctx.text_attrs.text_anchor == :middle
-            y -= dy / 2
-          end
+          offset = anchor_offset(dy)
+          y -= offset
 
           # Align the first glyph such that its center
           # is aligned on x and its top is aligned on y.
@@ -255,7 +261,8 @@ module Magick
           case @ctx.text_attrs.glyph_orientation_vertical
           when 0
             x -= x_rel_coords.max / 2
-            y += y_rel_coords[0]
+            y += y_rel_coords.shift
+            y_rel_coords << 0
           when 90
             x -= x_rel_coords.max / 2
           when 180
@@ -289,7 +296,7 @@ module Magick
           end
 
           @ctx.gc.pop
-          [0, dy]
+          [0, dy - offset]
         end
       end # class TBTextStrategy
 
@@ -297,16 +304,8 @@ module Magick
       class DefaultTextStrategy < TextStrategy
         def render(x, y, text)
           @ctx.gc.text(x, y, text)
-          tm = @ctx.shadow.get_type_metrics(text)
-          dx = case @ctx.text_attrs.text_anchor
-               when :start
-                 tm.width
-               when :middle
-                 tm.width / 2
-               when :end
-                 0
-               end
-          [dx, 0]
+          dx = @ctx.shadow.get_type_metrics(text).width
+          [dx - anchor_offset(dx), 0]
         end
       end # class NormalTextStrategy
     end # class Utility

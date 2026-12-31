@@ -20,6 +20,14 @@ describe Magick::RVG, '#text' do
     text_primitives(rvg).last.split[1]
   end
 
+  # The x (axis 0) or y (axis 1) of every `text` primitive of "aaa" and the tspan "a" after it.
+  def coordinates(anchor, styles, axis)
+    rvg = described_class.new(300, 200) do |canvas|
+      canvas.text(100, 100, 'aaa').styles(text_anchor: anchor, **styles).tspan('a').styles(text_anchor: 'start')
+    end
+    text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
+  end
+
   # The same operand, quoted by Magick::Draw#text alone.
   def draw_token(text)
     draw = Magick::Draw.new
@@ -57,10 +65,17 @@ describe Magick::RVG, '#text' do
     expect(text_primitives(rvg)).to eq(["text 10,30 'one'\n"])
   end
 
-  # Regression: Splitting the text into words lost the spaces at the end.
-  it 'counts the spaces at the end of the text' do
+  # Regression: The spaces at the end were lost, and a space at the start was counted twice with some orientations.
+  it 'counts the spaces at the start and the end of the text' do
     texts = ['a ', 'a  ', ' ']
-    [{ letter_spacing: 1 }, { word_spacing: 3 }, { writing_mode: 'tb' }, { glyph_orientation_horizontal: 90 }].each do |styles|
+    [
+      { letter_spacing: 1 },
+      { word_spacing: 3 },
+      { writing_mode: 'tb' },
+      { writing_mode: 'tb', glyph_orientation_vertical: 0, word_spacing: 3 },
+      { glyph_orientation_horizontal: 90 },
+      { glyph_orientation_horizontal: 270, word_spacing: 3 }
+    ].each do |styles|
       texts.each do |text|
         one_text = described_class.new(300, 60) { |canvas| canvas.text(10, 30, "#{text}a").styles(styles) }
         two_texts = described_class.new(300, 60) { |canvas| canvas.text(10, 30, text).styles(styles).tspan('a') }
@@ -68,6 +83,37 @@ describe Magick::RVG, '#text' do
         expect(last_position(two_texts)).to eq(last_position(one_text))
       end
     end
+  end
+
+  # Regression: The next text was drawn as if text_anchor had not moved the text.
+  it 'moves the text and the next text for text_anchor' do
+    {
+      { letter_spacing: 1 } => 0,
+      { glyph_orientation_horizontal: 90, font_size: 8 } => 0,
+      { glyph_orientation_horizontal: 180 } => 0,
+      { writing_mode: 'tb' } => 1
+    }.each do |styles, axis|
+      start = coordinates('start', styles, axis)
+      length = start.last - start.first
+
+      expect(coordinates('middle', styles, axis)).to match(start.map { |value| a_value_within(0.01).of(value - (length / 2)) })
+      expect(coordinates('end', styles, axis)).to match(start.map { |value| a_value_within(0.01).of(value - length) })
+    end
+  end
+
+  it 'draws the next text at the end of the text without a style that places each glyph' do
+    text_x, start = coordinates('start', {}, 0)
+
+    expect(coordinates('middle', {}, 0)).to match([text_x, a_value_within(0.01).of((text_x + start) / 2)])
+    expect(coordinates('end', {}, 0)).to eq([text_x, text_x])
+  end
+
+  it 'draws the text with an unknown text_anchor as with start' do
+    unknown, start = %w[unknown start].map do |anchor|
+      text_primitives(described_class.new(300, 60) { |canvas| canvas.text(10, 30, 'one').styles(text_anchor: anchor).tspan('two') })
+    end
+
+    expect(unknown).to eq(start)
   end
 
   it 'splits the text at WORD_SEP' do
