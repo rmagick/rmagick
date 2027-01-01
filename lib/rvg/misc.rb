@@ -69,6 +69,11 @@ module Magick
   class RVG
     class Utility
       class TextStrategy
+        # The widths are rounded, and the errors add up if only two glyphs are measured at a time.
+        # Measuring all the text for every glyph is slow for long text.
+        KERNING_SPAN = 64
+        private_constant :KERNING_SPAN
+
         def initialize(context)
           @ctx = context
           @ctx.shadow.affine = @ctx.text_attrs.affine
@@ -80,14 +85,18 @@ module Magick
         end
 
         def glyph_metrics(glyph_orientation, glyph)
-          gm = @ctx.shadow.get_type_metrics('a' + glyph + 'a')
-          h = (gm.ascent - gm.descent + 0.5).to_i
-          w = gm.width - base_metrics.width
+          h = (line_height + 0.5).to_i
+          w = text_width(glyph)
           if glyph_orientation.zero? || glyph_orientation == 180
             [w, h]
           else
             [h, w]
           end
+        end
+
+        def text_width(text)
+          @text_widths ||= {}
+          @text_widths[text] ||= @ctx.shadow.get_type_metrics(text).width
         end
 
         def split_words(text)
@@ -111,6 +120,12 @@ module Magick
           words
         end
 
+        # An accent in a separate character belongs to the glyph before it. String#grapheme_clusters
+        # loses the bytes of an incomplete character at the end, so do not use it for invalid text.
+        def split_glyphs(word)
+          word.valid_encoding? ? word.grapheme_clusters : word.chars
+        end
+
         def text_rel_coords(text)
           y_rel_coords = []
           x_rel_coords = []
@@ -122,13 +137,28 @@ module Magick
               y_rel_coords << wy
             end
             first_word = false
-            word.chars.each do |glyph|
+            split_glyphs(word).each do |glyph|
               wx, wy = get_letter_spacing(glyph)
               x_rel_coords << wx
               y_rel_coords << wy
             end
           end
           [x_rel_coords, y_rel_coords]
+        end
+
+        # Glyphs that are drawn one by one lose the kerning that ImageMagick applies to text.
+        def kern(rel_coords, text)
+          glyphs = split_words(text).flat_map { |word| [' ', *split_glyphs(word)] }.drop(1)
+
+          starts = [0]
+          (1...glyphs.size).each do |index|
+            from = (index - 1) / KERNING_SPAN * KERNING_SPAN
+            starts << (starts[from] + text_width(glyphs[from..index].join) - text_width(glyphs[index]))
+          end
+
+          kerned = rel_coords.dup
+          starts.each_cons(2).with_index { |(start, next_start), index| kerned[index] += next_start - start - text_width(glyphs[index]) }
+          kerned
         end
 
         def anchor_offset(length)
@@ -191,9 +221,9 @@ module Magick
         def glyph_origin(glyph)
           case @ctx.text_attrs.glyph_orientation_horizontal
           when 90
-            [-base_metrics.descent, -glyph_width(glyph)]
+            [-base_metrics.descent, -text_width(glyph)]
           when 180
-            [glyph_width(glyph), -base_metrics.ascent]
+            [text_width(glyph), -base_metrics.ascent]
           when 270
             [base_metrics.ascent, 0]
           else
@@ -201,13 +231,9 @@ module Magick
           end
         end
 
-        # The width in glyph_metrics depends on the kerning with the 'a' on both sides.
-        def glyph_width(glyph)
-          @ctx.shadow.get_type_metrics(glyph).width
-        end
-
         def render(x, y, text)
           x_rel_coords = text_rel_coords(text).first
+          x_rel_coords = kern(x_rel_coords, text) if @ctx.text_attrs.glyph_orientation_horizontal.zero?
           dx = x_rel_coords.sum
 
           # We're handling the anchoring.
@@ -222,7 +248,7 @@ module Magick
           split_words(text).each do |word|
             x += x_rel_coords.shift unless first_word
             first_word = false
-            word.chars.each do |glyph|
+            split_glyphs(word).each do |glyph|
               origin_x, origin_y = glyph_origin(glyph)
               render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x + origin_x, y + origin_y, glyph)
               x += x_rel_coords.shift
@@ -253,6 +279,7 @@ module Magick
 
         def render(x, y, text)
           x_rel_coords, y_rel_coords = text_rel_coords(text)
+          y_rel_coords = kern(y_rel_coords, text) if @ctx.text_attrs.glyph_orientation_vertical == 90
           dx = x_rel_coords.max
           dy = y_rel_coords.sum
 
@@ -290,7 +317,7 @@ module Magick
               x_rel_coords.shift
             end
             first_word = false
-            word.chars.each do |glyph|
+            split_glyphs(word).each do |glyph|
               case @ctx.text_attrs.glyph_orientation_vertical
               when 0, 90, 270
                 x_shift = (dx - x_rel_coords.shift) / 2

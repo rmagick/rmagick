@@ -21,14 +21,20 @@ module Magick
   class RVG
     class Utility
       class TextStrategy
+        KERNING_SPAN: Integer
+
         @ctx: GraphicContext
         @base_metrics: Magick::TypeMetric
+        @text_widths: Hash[String, Float]
 
         def initialize: (GraphicContext context) -> void
         def base_metrics: () -> Magick::TypeMetric
         def glyph_metrics: (Integer glyph_orientation, string glyph) -> [Integer | Float, Integer | Float]
+        def text_width: (String text) -> Float
         def split_words: (String text) -> Array[String]
+        def split_glyphs: (String word) -> Array[String]
         def text_rel_coords: (String text) -> [Array[Integer | Float], Array[Integer | Float]]
+        def kern: (Array[Integer | Float] rel_coords, String text) -> Array[Integer | Float]
         def anchor_offset: (Integer | Float length) -> (Integer | Float)
         def shift_baseline: () -> real
         def line_height: () -> Float
@@ -41,7 +47,6 @@ module Magick
         def get_word_spacing: () -> [Integer | Float, 0]
         def get_letter_spacing: (string glyph) -> [Integer | Float, Integer | Float]
         def glyph_origin: (String glyph) -> [Integer | Float, Integer | Float]
-        def glyph_width: (String glyph) -> Float
         def render: (Integer | Float x, Integer | Float y, String text) -> [Integer | Float, 0]
       end
 

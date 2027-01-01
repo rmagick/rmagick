@@ -79,8 +79,10 @@ describe Magick::RVG, '#text' do
       texts.each do |text|
         one_text = described_class.new(300, 60) { |canvas| canvas.text(10, 30, "#{text}a").styles(styles) }
         two_texts = described_class.new(300, 60) { |canvas| canvas.text(10, 30, text).styles(styles).tspan('a') }
+        one, two = [one_text, two_texts].map { |rvg| last_position(rvg).split(',').map { |value| Float(value) } }
 
-        expect(last_position(two_texts)).to eq(last_position(one_text))
+        # ImageMagick rounds the widths.
+        expect(two).to match(one.map { |value| a_value_within(1).of(value) })
       end
     end
   end
@@ -171,6 +173,35 @@ describe Magick::RVG, '#text' do
       actual = text_primitives(rvg).flat_map { |line| line.split[1].split(',').map { |value| Float(value) - 100 } }
       expect(actual).to match(expected.map { |value| a_value_within(0.01).of(value) })
     end
+  end
+
+  # Regression: The glyphs did not have the kerning of their neighbors, and the rounding errors added up.
+  it 'places the glyphs as ImageMagick does, apart from letter_spacing' do
+    text = 'ToAVWWWW.' * 3
+    draw = Magick::Draw.new
+    draw.pointsize = 12.5
+    expected = text.each_char.with_index.map do |glyph, index|
+      draw.get_type_metrics(text[0..index]).width - draw.get_type_metrics(glyph).width + (index * 2)
+    end
+
+    [{}, { writing_mode: 'tb' }].each_with_index do |styles, axis|
+      rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: 12.5, letter_spacing: 2, **styles) }
+      actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
+      expect(actual).to match(expected.map { |value| a_value_within(1).of(value) })
+    end
+  end
+
+  # Regression: An accent in a separate character was drawn as the next glyph.
+  it 'draws an accent with its letter' do
+    [{ letter_spacing: 1 }, { glyph_orientation_horizontal: 90 }, { writing_mode: 'tb' }].each do |styles|
+      expect(text_tokens("e\u0301a", **styles)).to eq([draw_token("e\u0301"), draw_token('a')])
+    end
+  end
+
+  it 'keeps an incomplete character at the end of the text' do
+    strategy = Magick::RVG::Utility::LRTextStrategy.new(Magick::RVG::Utility::GraphicContext.new)
+
+    expect(strategy.split_glyphs("a\xE3\x81").join).to eq("a\xE3\x81")
   end
 
   # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.
