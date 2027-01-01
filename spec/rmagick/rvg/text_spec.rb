@@ -165,7 +165,7 @@ describe Magick::RVG, '#text' do
     line_height = (metrics.ascent - metrics.descent).round
     line_center = (metrics.ascent + metrics.descent) / 2
     strategy = strategy(font_size: 20)
-    t, o = %w[T o].map { |glyph| strategy.advance(glyph) }
+    t, o = %w[T o].map { |glyph| strategy.text_width(glyph) }
 
     [0, 3].product([0, 90, 180, 270]).each do |spacing, angle|
       rvg = described_class.new(300, 200) do |canvas|
@@ -173,7 +173,7 @@ describe Magick::RVG, '#text' do
       end
       expected = {
         0 => [-t / 2, metrics.ascent, -o / 2, metrics.ascent + line_height + spacing],
-        90 => [-line_center, 0, -line_center, strategy.advance('T', 'o') + spacing],
+        90 => [-line_center, 0, -line_center, t + strategy.kerning('T', 'o') + spacing],
         180 => [t / 2, -metrics.descent, o / 2, -metrics.descent + line_height + spacing],
         270 => [line_center, t, line_center, t + spacing + o]
       }[angle]
@@ -211,7 +211,7 @@ describe Magick::RVG, '#text' do
   # ImageMagick takes all the text for Latin-1 if it has an invalid byte, and has other widths then.
   it 'does not use the kerning of text that is not valid UTF-8' do
     strategy = self.strategy
-    allow(strategy).to receive(:advance) { |_glyph, next_glyph| next_glyph ? 1 : 2 }
+    allow(strategy).to receive(:text_width).and_return(1)
 
     expect(strategy.kern([2, 2], "\u3042\u3044")).to eq([1, 2])
     ["\u3042\xE3\x81", "\xE9\u3042", "\u3042".b, "\u3042\u3044".encode('Shift_JIS')].each do |text|
@@ -223,7 +223,7 @@ describe Magick::RVG, '#text' do
   # An accent can be wider than its letter, or have a circle in place of a missing letter.
   it 'does not count the part of a glyph that sticks out' do
     strategy = self.strategy
-    allow(strategy).to receive(:text_width) { |text| (text.length * 10) + (text.end_with?('T') ? 5 : 0) }
+    allow(strategy).to receive(:measure) { |text| (text.length * 10) + (text.end_with?('T') ? 5 : 0) }
 
     expect(strategy.text_rel_coords('Ta').first).to eq([10, 10])
     expect(self.strategy.kerning(' ', "\u0301")).to be_within(0.01).of(0)
@@ -240,7 +240,7 @@ describe Magick::RVG, '#text' do
     draw = Magick::Draw.new
     draw.pointsize = 20
     metrics = draw.get_type_metrics('a')
-    t, o, space, w = 'To W'.chars.map { |glyph| strategy(font_size: 20).advance(glyph) }
+    t, o, space, w = 'To W'.chars.map { |glyph| strategy(font_size: 20).text_width(glyph) }
     line_height = (metrics.ascent - metrics.descent).round
 
     {

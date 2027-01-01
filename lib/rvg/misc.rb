@@ -71,7 +71,7 @@ module Magick
       class TextStrategy
         # ImageMagick 7 rounds the widths up to integers, and the errors add up in text that is drawn glyph by
         # glyph. So measure the glyphs at this size. ImageMagick 6 does not round, and its widths do not scale.
-        MEASURING_SIZE = 250
+        MEASURING_SIZE = 500
         ROUNDED_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7
         # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
         MAX_KERNING = 0.35
@@ -89,7 +89,7 @@ module Magick
 
         def glyph_metrics(glyph_orientation, glyph)
           h = (line_height + 0.5).to_i
-          w = advance(glyph)
+          w = text_width(glyph)
           if glyph_orientation.zero? || glyph_orientation == 180
             [w, h]
           else
@@ -102,12 +102,17 @@ module Magick
           [@ctx.text_attrs.font_size, 1.0].max
         end
 
+        # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
+        # part of the last glyph that sticks out, such as an accent. Fonts have no kerning for '|'.
         def text_width(text)
           @text_widths ||= {}
-          @text_widths[text] ||= begin
-            draw, scale = measuring_draw
-            draw.get_type_metrics(text).width * scale
-          end
+          @bar_width ||= measure('|')
+          @text_widths[text] ||= measure(text + '|') - @bar_width
+        end
+
+        def measure(text)
+          draw, scale = measuring_draw
+          draw.get_type_metrics(text).width * scale
         end
 
         def measuring_draw
@@ -124,12 +129,6 @@ module Magick
             # A bitmap font, such as Noto Color Emoji, has only its own sizes.
             [@ctx.shadow, 1]
           end
-        end
-
-        # How far the next glyph starts from this one. The width of a single glyph is not the same, because it
-        # has the parts that stick out, such as an accent. Fonts have no kerning for '|'.
-        def advance(glyph, next_glyph = '|')
-          text_width(glyph + next_glyph) - text_width(next_glyph)
         end
 
         def split_words(text)
@@ -193,7 +192,7 @@ module Magick
           unicode = pair.ascii_only? || (pair.encoding == Encoding::UTF_8 && pair.valid_encoding?)
           return 0 unless unicode
 
-          distance = advance(glyph, next_glyph) - advance(glyph)
+          distance = text_width(pair) - text_width(glyph) - text_width(next_glyph)
           distance.abs < MAX_KERNING * font_size ? distance : 0
         end
 
@@ -257,9 +256,9 @@ module Magick
         def glyph_origin(glyph)
           case @ctx.text_attrs.glyph_orientation_horizontal
           when 90
-            [-base_metrics.descent, -advance(glyph)]
+            [-base_metrics.descent, -text_width(glyph)]
           when 180
-            [advance(glyph), -base_metrics.ascent]
+            [text_width(glyph), -base_metrics.ascent]
           when 270
             [base_metrics.ascent, 0]
           else

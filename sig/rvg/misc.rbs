@@ -28,6 +28,7 @@ module Magick
         @ctx: GraphicContext
         @base_metrics: Magick::TypeMetric
         @text_widths: Hash[String, Float]
+        @bar_width: Float
         @measuring_draw: [Magick::Draw?, Integer | Float]
 
         def initialize: (GraphicContext context) -> void
@@ -35,8 +36,8 @@ module Magick
         def glyph_metrics: (Integer glyph_orientation, string glyph) -> [Integer | Float, Integer | Float]
         def font_size: () -> Float
         def text_width: (String text) -> Float
+        def measure: (String text) -> Float
         def measuring_draw: () -> [Magick::Draw?, Integer | Float]
-        def advance: (String glyph, ?String next_glyph) -> Float
         def split_words: (String text) -> Array[String]
         def split_glyphs: (String word) -> Array[String]
         def text_rel_coords: (String text) -> [Array[Integer | Float], Array[Integer | Float]]
