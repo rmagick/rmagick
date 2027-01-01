@@ -190,7 +190,6 @@ module Magick
         def render(x, y, text)
           x_rel_coords, y_rel_coords = text_rel_coords(text)
           dx = x_rel_coords.sum
-          dy = y_rel_coords.max
 
           # We're handling the anchoring.
           @ctx.gc.push
@@ -198,27 +197,33 @@ module Magick
           offset = anchor_offset(dx)
           x -= offset
 
-          # Align the first glyph
+          # Align the first glyph such that its left edge
+          # is aligned on x and its bottom is aligned on y.
           case @ctx.text_attrs.glyph_orientation_horizontal
           when 90
-            y -= dy
+            x -= base_metrics.descent
           when 180
-            x += x_rel_coords.shift
-            x_rel_coords << 0
-            y -= dy
+            x += x_rel_coords.shift - @ctx.text_attrs.letter_spacing
+            x_rel_coords << 0 # since we used an element we need to add a dummy
+            y -= base_metrics.ascent
           when 270
-            x += x_rel_coords.shift
-            x_rel_coords << 0
+            x += base_metrics.ascent
           end
 
           y += shift_baseline
 
           first_word = true
           split_words(text).each do |word|
-            x += x_rel_coords.shift unless first_word
+            unless first_word
+              x += x_rel_coords.shift
+              y_rel_coords.shift
+            end
             first_word = false
             word.chars.each do |glyph|
-              render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x, y, glyph)
+              glyph_height = y_rel_coords.shift
+              y_shift = @ctx.text_attrs.glyph_orientation_horizontal == 90 ? glyph_height : 0
+
+              render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x, y - y_shift, glyph)
               x += x_rel_coords.shift
             end
           end
@@ -666,7 +671,7 @@ module Magick
         TEXT_STRATEGIES = {
           'lr-tb' => LRTextStrategy,
           'lr' => LRTextStrategy,
-          'rt-tb' => RLTextStrategy,
+          'rl-tb' => RLTextStrategy,
           'rl' => RLTextStrategy,
           'tb-rl' => TBTextStrategy,
           'tb' => TBTextStrategy

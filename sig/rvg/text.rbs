@@ -114,7 +114,7 @@ module Magick
 
       # Reference a Tspan object. <tt>x</tt> and <tt>y</tt> are just
       # like <tt>x</tt> and <tt>y</tt> in RVG::TextBase#tspan
-      def tref: (TextBase obj, ?magick_real? x, ?magick_real? y) -> Tref
+      def tref: (Tspan obj, ?magick_real? x, ?magick_real? y) -> Tref
     end
 
     # Methods that construct text objects within a container
