@@ -69,9 +69,32 @@ module Magick
   class RVG
     class Utility
       class TextStrategy
-        def initialize(context)
+        # ImageMagick 7 rounds the widths up to integers, and the errors add up in text that is drawn glyph by
+        # glyph. So measure the glyphs at this size. ImageMagick 6 does not round them up. Without Raqm, each
+        # glyph has an integer width, which does not scale.
+        MEASURING_SIZE = 500
+        SCALABLE_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7 && Magick::Magick_delegates.include?('raqm')
+        # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
+        MAX_KERNING = 0.35
+        LETTER = /[\p{Latin}\p{Greek}\p{Cyrillic}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u
+        private_constant :MEASURING_SIZE, :SCALABLE_WIDTHS, :MAX_KERNING, :LETTER
+
+        def initialize(context, text = '')
           @ctx = context
           @ctx.shadow.affine = @ctx.text_attrs.affine
+          @prefix = text.chars.reverse_each.lazy.filter_map { |char| measuring_prefix(char) }.first
+        end
+
+        # In some fonts, such as Noto Serif CJK, the widths and the kerning of punctuation and digits depend
+        # on the script of the last letter before them, or of the first letter of the text.
+        def measuring_prefix(glyph)
+          letter = glyph[LETTER] if unicode?(glyph)
+          "#{letter.match?(/\p{Latin}/u) ? 'a' : letter}|" if letter
+        end
+
+        # ImageMagick takes other bytes for Latin-1, or for other characters.
+        def unicode?(text)
+          text.ascii_only? || (text.encoding == Encoding::UTF_8 && text.valid_encoding?)
         end
 
         # The ascent and descent are the same for every text in the font.
@@ -80,14 +103,49 @@ module Magick
         end
 
         def glyph_metrics(glyph_orientation, glyph)
-          gm = @ctx.shadow.get_type_metrics('a' + glyph + 'a')
-          h = (gm.ascent - gm.descent + 0.5).to_i
-          w = gm.width - base_metrics.width
+          h = (line_height + 0.5).to_i
+          w = text_width(glyph)
           if glyph_orientation.zero? || glyph_orientation == 180
             [w, h]
           else
             [h, w]
           end
+        end
+
+        # ImageMagick draws smaller text at 1pt.
+        def font_size
+          size = @ctx.text_attrs.font_size
+          size > 1 ? size : 1.0
+        end
+
+        # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
+        # part of the last glyph that sticks out, such as an accent. Fonts have no kerning before '|'.
+        # Adwaita Sans has kerning between '|' and some letters, so letters get no prefix.
+        def text_width(text, prefix = @prefix)
+          prefix = nil unless unicode?(text) && text.match?(/\A[^[:alpha:]\p{M}]/u)
+          measure("#{prefix}#{text}|") - measure("#{prefix}|")
+        end
+
+        def measure(text)
+          @widths ||= {}
+          @widths[text] ||= begin
+            draw, scale = measuring_draw
+            draw.get_type_metrics(text).width * scale
+          rescue Magick::ImageMagickError
+            raise if draw.equal?(@ctx.shadow)
+
+            # A bitmap font, such as Noto Color Emoji, has only its own sizes.
+            @measuring_draw = [@ctx.shadow, 1]
+            retry
+          end
+        end
+
+        def measuring_draw
+          @measuring_draw ||= if SCALABLE_WIDTHS && font_size < MEASURING_SIZE
+                                [@ctx.shadow.dup.tap { |draw| draw.pointsize = MEASURING_SIZE }, font_size / MEASURING_SIZE]
+                              else
+                                [@ctx.shadow, 1]
+                              end
         end
 
         def split_words(text)
@@ -111,6 +169,14 @@ module Magick
           words
         end
 
+        # An accent in a separate character belongs to the glyph before it. String#grapheme_clusters
+        # loses the bytes of an incomplete character at the end, so do not use it for invalid parts.
+        def split_glyphs(word)
+          return word.grapheme_clusters if word.valid_encoding?
+
+          word.each_char.chunk(&:valid_encoding?).flat_map { |valid, chars| valid ? chars.join.grapheme_clusters : chars }
+        end
+
         def text_rel_coords(text)
           y_rel_coords = []
           x_rel_coords = []
@@ -122,13 +188,33 @@ module Magick
               y_rel_coords << wy
             end
             first_word = false
-            word.chars.each do |glyph|
+            split_glyphs(word).each do |glyph|
               wx, wy = get_letter_spacing(glyph)
               x_rel_coords << wx
               y_rel_coords << wy
             end
           end
           [x_rel_coords, y_rel_coords]
+        end
+
+        # Glyphs that are drawn one by one lose the kerning that ImageMagick applies to text.
+        def kern(rel_coords, text)
+          glyphs = split_words(text).flat_map { |word| [' ', *split_glyphs(word)] }.drop(1)
+          prefix = glyphs.lazy.filter_map { |glyph| measuring_prefix(glyph) }.first
+          kerned = rel_coords.dup
+          glyphs.each_cons(2).with_index do |(glyph, next_glyph), index|
+            prefix = measuring_prefix(glyph) || prefix
+            kerned[index] += text_width(glyph, prefix) - text_width(glyph) + kerning(glyph, next_glyph, prefix)
+          end
+          kerned
+        end
+
+        def kerning(glyph, next_glyph, prefix = @prefix)
+          pair = glyph + next_glyph
+          return 0 unless unicode?(pair)
+
+          distance = text_width(pair, prefix) - text_width(glyph, prefix) - text_width(next_glyph, prefix)
+          distance.abs < MAX_KERNING * font_size ? distance : 0
         end
 
         def anchor_offset(length)
@@ -191,9 +277,9 @@ module Magick
         def glyph_origin(glyph)
           case @ctx.text_attrs.glyph_orientation_horizontal
           when 90
-            [-base_metrics.descent, -glyph_width(glyph)]
+            [-base_metrics.descent, -text_width(glyph)]
           when 180
-            [glyph_width(glyph), -base_metrics.ascent]
+            [text_width(glyph), -base_metrics.ascent]
           when 270
             [base_metrics.ascent, 0]
           else
@@ -201,13 +287,9 @@ module Magick
           end
         end
 
-        # The width in glyph_metrics depends on the kerning with the 'a' on both sides.
-        def glyph_width(glyph)
-          @ctx.shadow.get_type_metrics(glyph).width
-        end
-
         def render(x, y, text)
           x_rel_coords = text_rel_coords(text).first
+          x_rel_coords = kern(x_rel_coords, text) if @ctx.text_attrs.glyph_orientation_horizontal.zero?
           dx = x_rel_coords.sum
 
           # We're handling the anchoring.
@@ -222,7 +304,7 @@ module Magick
           split_words(text).each do |word|
             x += x_rel_coords.shift unless first_word
             first_word = false
-            word.chars.each do |glyph|
+            split_glyphs(word).each do |glyph|
               origin_x, origin_y = glyph_origin(glyph)
               render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x + origin_x, y + origin_y, glyph)
               x += x_rel_coords.shift
@@ -253,6 +335,7 @@ module Magick
 
         def render(x, y, text)
           x_rel_coords, y_rel_coords = text_rel_coords(text)
+          y_rel_coords = kern(y_rel_coords, text) if @ctx.text_attrs.glyph_orientation_vertical == 90
           dx = x_rel_coords.max
           dy = y_rel_coords.sum
 
@@ -290,7 +373,7 @@ module Magick
               x_rel_coords.shift
             end
             first_word = false
-            word.chars.each do |glyph|
+            split_glyphs(word).each do |glyph|
               case @ctx.text_attrs.glyph_orientation_vertical
               when 0, 90, 270
                 x_shift = (dx - x_rel_coords.shift) / 2
@@ -331,6 +414,8 @@ module Magick
           @affine << Magick::AffineMatrix.new(1, 0, 0, 1, 0, 0)
           @baseline_shift = []
           @baseline_shift << :baseline
+          @font_size = []
+          @font_size << 12.0
           @glyph_orientation_horizontal = []
           @glyph_orientation_horizontal << 0
           @glyph_orientation_vertical = []
@@ -348,6 +433,7 @@ module Magick
         def push
           @affine.push(@affine.last.dup)
           @baseline_shift.push(@baseline_shift.last)
+          @font_size.push(@font_size.last)
           @text_anchor.push(@text_anchor.last)
           @writing_mode.push(@writing_mode.last.dup)
           @glyph_orientation_vertical.push(@glyph_orientation_vertical.last)
@@ -359,6 +445,7 @@ module Magick
         def pop
           @affine.pop
           @baseline_shift.pop
+          @font_size.pop
           @text_anchor.pop
           @writing_mode.pop
           @glyph_orientation_vertical.pop
@@ -386,6 +473,14 @@ module Magick
 
         def baseline_shift=(value)
           @baseline_shift[-1] = value
+        end
+
+        def font_size
+          @font_size[-1]
+        end
+
+        def font_size=(points)
+          @font_size[-1] = points
         end
 
         def text_anchor
@@ -766,6 +861,7 @@ module Magick
         def font_size(points)
           @gc.font_size(points)
           @shadow[-1].pointsize = points
+          @text_attrs.font_size = Float(points)
           nil
         end
 
@@ -909,7 +1005,7 @@ module Magick
           return [0, 0] if text.empty?
 
           text_renderer = if @text_attrs.non_default?
-                            TEXT_STRATEGIES[@text_attrs.writing_mode].new(self)
+                            TEXT_STRATEGIES[@text_attrs.writing_mode].new(self, text)
                           else
                             DefaultTextStrategy.new(self)
                           end

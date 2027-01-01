@@ -28,6 +28,7 @@ module Magick
   Magick_version: String
   Long_version: String
   Magick_features: String
+  Magick_delegates: String
 
   def self.formats: () -> Hash[String, String]
                   | () { (String, String) -> void } -> self
