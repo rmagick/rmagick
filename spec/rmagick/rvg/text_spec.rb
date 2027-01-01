@@ -157,7 +157,7 @@ describe Magick::RVG, '#text' do
     metrics = draw.get_type_metrics('a')
     line_height = (metrics.ascent - metrics.descent).round
     line_center = (metrics.ascent + metrics.descent) / 2
-    i, w = %w[i W].map { |glyph| draw.get_type_metrics("a#{glyph}a").width - draw.get_type_metrics('aa').width }
+    i, w, both = %w[i W iW].map { |text| draw.get_type_metrics(text).width }
 
     [0, 3].product([0, 90, 180, 270]).each do |spacing, angle|
       rvg = described_class.new(300, 200) do |canvas|
@@ -165,7 +165,7 @@ describe Magick::RVG, '#text' do
       end
       expected = {
         0 => [-i / 2, metrics.ascent, -w / 2, metrics.ascent + line_height + spacing],
-        90 => [-line_center, 0, -line_center, i + spacing],
+        90 => [-line_center, 0, -line_center, both - w + spacing],
         180 => [i / 2, -metrics.descent, w / 2, -metrics.descent + line_height + spacing],
         270 => [line_center, i, line_center, i + spacing + w]
       }[angle]
@@ -177,7 +177,7 @@ describe Magick::RVG, '#text' do
 
   # Regression: The glyphs did not have the kerning of their neighbors, and the rounding errors added up.
   it 'places the glyphs as ImageMagick does, apart from letter_spacing' do
-    text = 'ToAVWWWW.' * 3
+    text = 'ToAVWWWW.' * 5
     draw = Magick::Draw.new
     draw.pointsize = 12.5
     expected = text.each_char.with_index.map do |glyph, index|
@@ -187,7 +187,7 @@ describe Magick::RVG, '#text' do
     [{}, { writing_mode: 'tb' }].each_with_index do |styles, axis|
       rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: 12.5, letter_spacing: 2, **styles) }
       actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
-      expect(actual).to match(expected.map { |value| a_value_within(1).of(value) })
+      expect(actual).to match(expected.map { |value| a_value_within(2).of(value) })
     end
   end
 

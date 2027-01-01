@@ -71,7 +71,7 @@ module Magick
       class TextStrategy
         # The widths are rounded, and the errors add up if only two glyphs are measured at a time.
         # Measuring all the text for every glyph is slow for long text.
-        KERNING_SPAN = 64
+        KERNING_SPAN = 32
         private_constant :KERNING_SPAN
 
         def initialize(context)
