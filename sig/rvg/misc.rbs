@@ -40,6 +40,8 @@ module Magick
 
         def get_word_spacing: () -> [Integer | Float, 0]
         def get_letter_spacing: (string glyph) -> [Integer | Float, Integer | Float]
+        def glyph_origin: (String glyph) -> [Integer | Float, Integer | Float]
+        def glyph_width: (String glyph) -> Float
         def render: (Integer | Float x, Integer | Float y, String text) -> [Integer | Float, 0]
       end
 

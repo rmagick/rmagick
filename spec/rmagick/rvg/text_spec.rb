@@ -173,6 +173,30 @@ describe Magick::RVG, '#text' do
     end
   end
 
+  # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.
+  it 'starts horizontal text at x and puts the box of each rotated glyph on y' do
+    positions = lambda do |angle|
+      rvg = described_class.new(300, 200) do |canvas|
+        canvas.text(100, 100, 'T W').styles(glyph_orientation_horizontal: angle, font_size: 20, letter_spacing: 3)
+      end
+      text_primitives(rvg).flat_map { |line| line.split[1].split(',').map { |value| Float(value) - 100 } }
+    end
+    draw = Magick::Draw.new
+    draw.pointsize = 20
+    metrics = draw.get_type_metrics('a')
+    t, w = %w[T W].map { |glyph| draw.get_type_metrics(glyph).width }
+    advance = ((metrics.ascent - metrics.descent).round * 2) + 3
+    upright_advance = positions.call(0)[2]
+
+    {
+      90 => [-metrics.descent, -t, -metrics.descent + advance, -w],
+      180 => [t, -metrics.ascent, upright_advance + w, -metrics.ascent],
+      270 => [metrics.ascent, 0, metrics.ascent + advance, 0]
+    }.each do |angle, expected|
+      expect(positions.call(angle)).to match(expected.map { |value| a_value_within(0.01).of(value) })
+    end
+  end
+
   # Regression: Vertical text raised TypeError.
   it 'rounds the glyph orientation to the closest multiple of 90' do
     primitives = lambda do |styles|
@@ -185,6 +209,14 @@ describe Magick::RVG, '#text' do
       expect(primitives.call(glyph_orientation_horizontal: angle)).to eq(primitives.call(glyph_orientation_horizontal: rounded))
       expect(primitives.call(writing_mode: 'tb', glyph_orientation_vertical: angle))
         .to eq(primitives.call(writing_mode: 'tb', glyph_orientation_vertical: rounded))
+    end
+  end
+
+  # Regression: 'rl-tb' raised NoMethodError.
+  it 'does not support right-to-left text' do
+    %w[rl rl-tb].each do |mode|
+      rvg = described_class.new(300, 60) { |canvas| canvas.text(10, 30, 'one').styles(writing_mode: mode) }
+      expect { rvg.draw }.to raise_error(NotImplementedError)
     end
   end
 

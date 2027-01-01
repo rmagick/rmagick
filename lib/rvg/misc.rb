@@ -187,29 +187,34 @@ module Magick
           [gx + @ctx.text_attrs.letter_spacing, gy]
         end
 
+        # Where the glyph is drawn from, relative to the bottom left corner of the box of the rotated glyph.
+        def glyph_origin(glyph)
+          case @ctx.text_attrs.glyph_orientation_horizontal
+          when 90
+            [-base_metrics.descent, -glyph_width(glyph)]
+          when 180
+            [glyph_width(glyph), -base_metrics.ascent]
+          when 270
+            [base_metrics.ascent, 0]
+          else
+            [0, 0]
+          end
+        end
+
+        # The width in glyph_metrics depends on the kerning with the 'a' on both sides.
+        def glyph_width(glyph)
+          @ctx.shadow.get_type_metrics(glyph).width
+        end
+
         def render(x, y, text)
-          x_rel_coords, y_rel_coords = text_rel_coords(text)
+          x_rel_coords = text_rel_coords(text).first
           dx = x_rel_coords.sum
-          dy = y_rel_coords.max
 
           # We're handling the anchoring.
           @ctx.gc.push
           @ctx.gc.text_anchor(Magick::StartAnchor)
           offset = anchor_offset(dx)
           x -= offset
-
-          # Align the first glyph
-          case @ctx.text_attrs.glyph_orientation_horizontal
-          when 90
-            y -= dy
-          when 180
-            x += x_rel_coords.shift
-            x_rel_coords << 0
-            y -= dy
-          when 270
-            x += x_rel_coords.shift
-            x_rel_coords << 0
-          end
 
           y += shift_baseline
 
@@ -218,7 +223,8 @@ module Magick
             x += x_rel_coords.shift unless first_word
             first_word = false
             word.chars.each do |glyph|
-              render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x, y, glyph)
+              origin_x, origin_y = glyph_origin(glyph)
+              render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x + origin_x, y + origin_y, glyph)
               x += x_rel_coords.shift
             end
           end
@@ -666,7 +672,7 @@ module Magick
         TEXT_STRATEGIES = {
           'lr-tb' => LRTextStrategy,
           'lr' => LRTextStrategy,
-          'rt-tb' => RLTextStrategy,
+          'rl-tb' => RLTextStrategy,
           'rl' => RLTextStrategy,
           'tb-rl' => TBTextStrategy,
           'tb' => TBTextStrategy
