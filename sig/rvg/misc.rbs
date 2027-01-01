@@ -22,7 +22,7 @@ module Magick
     class Utility
       class TextStrategy
         MEASURING_SIZE: Integer
-        ROUNDED_WIDTHS: bool
+        SCALABLE_WIDTHS: bool
         MAX_KERNING: Float
         LETTER: Regexp
 

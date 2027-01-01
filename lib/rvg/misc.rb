@@ -69,14 +69,15 @@ module Magick
   class RVG
     class Utility
       class TextStrategy
-        # ImageMagick 7 with Raqm rounds the widths up to integers, and the errors add up in text that is drawn
-        # glyph by glyph. So measure the glyphs at this size. Without Raqm, the widths do not scale.
+        # ImageMagick 7 rounds the widths up to integers, and the errors add up in text that is drawn glyph by
+        # glyph. So measure the glyphs at this size. ImageMagick 6 does not round them up. Without Raqm, each
+        # glyph has an integer width, which does not scale.
         MEASURING_SIZE = 500
-        ROUNDED_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7 && Magick::Magick_delegates.split.include?('raqm')
+        SCALABLE_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7 && Magick::Magick_delegates.include?('raqm')
         # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
         MAX_KERNING = 0.35
         LETTER = /[\p{Latin}\p{Greek}\p{Cyrillic}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u
-        private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING, :LETTER
+        private_constant :MEASURING_SIZE, :SCALABLE_WIDTHS, :MAX_KERNING, :LETTER
 
         def initialize(context, text = '')
           @ctx = context
@@ -140,7 +141,7 @@ module Magick
         end
 
         def measuring_draw
-          @measuring_draw ||= if ROUNDED_WIDTHS && font_size < MEASURING_SIZE
+          @measuring_draw ||= if SCALABLE_WIDTHS && font_size < MEASURING_SIZE
                                 [@ctx.shadow.dup.tap { |draw| draw.pointsize = MEASURING_SIZE }, font_size / MEASURING_SIZE]
                               else
                                 [@ctx.shadow, 1]
