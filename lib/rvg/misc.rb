@@ -69,10 +69,12 @@ module Magick
   class RVG
     class Utility
       class TextStrategy
-        # The widths are rounded, and the errors add up if only two glyphs are measured at a time.
-        # Measuring all the text for every glyph is slow for long text.
-        KERNING_SPAN = 32
-        private_constant :KERNING_SPAN
+        # ImageMagick 7 rounds the widths up to integers, and the errors add up in text that is drawn glyph by
+        # glyph. So measure the glyphs at this size. ImageMagick 6 does not round, and its widths do not scale.
+        MEASURING_SIZE = 250
+        # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
+        MAX_KERNING = 0.25
+        private_constant :MEASURING_SIZE, :MAX_KERNING
 
         def initialize(context)
           @ctx = context
@@ -96,7 +98,18 @@ module Magick
 
         def text_width(text)
           @text_widths ||= {}
-          @text_widths[text] ||= @ctx.shadow.get_type_metrics(text).width
+          @text_widths[text] ||= begin
+            font_size = @ctx.text_attrs.font_size
+            if Magick::IMAGEMAGICK_VERSION.to_i >= 7 && font_size.between?(0, MEASURING_SIZE)
+              measuring_draw.get_type_metrics(text).width * font_size / MEASURING_SIZE
+            else
+              @ctx.shadow.get_type_metrics(text).width
+            end
+          end
+        end
+
+        def measuring_draw
+          @measuring_draw ||= @ctx.shadow.dup.tap { |draw| draw.pointsize = MEASURING_SIZE }
         end
 
         def split_words(text)
@@ -149,16 +162,19 @@ module Magick
         # Glyphs that are drawn one by one lose the kerning that ImageMagick applies to text.
         def kern(rel_coords, text)
           glyphs = split_words(text).flat_map { |word| [' ', *split_glyphs(word)] }.drop(1)
-
-          starts = [0]
-          (1...glyphs.size).each do |index|
-            from = (index - 1) / KERNING_SPAN * KERNING_SPAN
-            starts << (starts[from] + text_width(glyphs[from..index].join) - text_width(glyphs[index]))
-          end
-
           kerned = rel_coords.dup
-          starts.each_cons(2).with_index { |(start, next_start), index| kerned[index] += next_start - start - text_width(glyphs[index]) }
+          glyphs.each_cons(2).with_index { |(glyph, next_glyph), index| kerned[index] += kerning(glyph, next_glyph) }
           kerned
+        end
+
+        def kerning(glyph, next_glyph)
+          pair = glyph + next_glyph
+          # ImageMagick takes other bytes for Latin-1, or for other characters.
+          unicode = pair.ascii_only? || (pair.encoding == Encoding::UTF_8 && pair.valid_encoding?)
+          return 0 unless unicode
+
+          distance = text_width(pair) - text_width(glyph) - text_width(next_glyph)
+          distance.abs < MAX_KERNING * @ctx.text_attrs.font_size ? distance : 0
         end
 
         def anchor_offset(length)
@@ -358,6 +374,8 @@ module Magick
           @affine << Magick::AffineMatrix.new(1, 0, 0, 1, 0, 0)
           @baseline_shift = []
           @baseline_shift << :baseline
+          @font_size = []
+          @font_size << 12.0
           @glyph_orientation_horizontal = []
           @glyph_orientation_horizontal << 0
           @glyph_orientation_vertical = []
@@ -375,6 +393,7 @@ module Magick
         def push
           @affine.push(@affine.last.dup)
           @baseline_shift.push(@baseline_shift.last)
+          @font_size.push(@font_size.last)
           @text_anchor.push(@text_anchor.last)
           @writing_mode.push(@writing_mode.last.dup)
           @glyph_orientation_vertical.push(@glyph_orientation_vertical.last)
@@ -386,6 +405,7 @@ module Magick
         def pop
           @affine.pop
           @baseline_shift.pop
+          @font_size.pop
           @text_anchor.pop
           @writing_mode.pop
           @glyph_orientation_vertical.pop
@@ -413,6 +433,14 @@ module Magick
 
         def baseline_shift=(value)
           @baseline_shift[-1] = value
+        end
+
+        def font_size
+          @font_size[-1]
+        end
+
+        def font_size=(points)
+          @font_size[-1] = points
         end
 
         def text_anchor
@@ -793,6 +821,7 @@ module Magick
         def font_size(points)
           @gc.font_size(points)
           @shadow[-1].pointsize = points
+          @text_attrs.font_size = points.to_f
           nil
         end
 

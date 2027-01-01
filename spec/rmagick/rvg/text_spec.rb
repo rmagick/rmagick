@@ -79,10 +79,8 @@ describe Magick::RVG, '#text' do
       texts.each do |text|
         one_text = described_class.new(300, 60) { |canvas| canvas.text(10, 30, "#{text}a").styles(styles) }
         two_texts = described_class.new(300, 60) { |canvas| canvas.text(10, 30, text).styles(styles).tspan('a') }
-        one, two = [one_text, two_texts].map { |rvg| last_position(rvg).split(',').map { |value| Float(value) } }
 
-        # ImageMagick rounds the widths.
-        expect(two).to match(one.map { |value| a_value_within(1).of(value) })
+        expect(last_position(two_texts)).to eq(last_position(one_text))
       end
     end
   end
@@ -179,14 +177,14 @@ describe Magick::RVG, '#text' do
   it 'places the glyphs as ImageMagick does, apart from letter_spacing' do
     text = 'To AVWWWW. ' * 4
     draw = Magick::Draw.new
-    draw.pointsize = 12.5
+    draw.pointsize = 50
     expected = text.each_char.with_index.filter_map do |glyph, index|
       spacing = text[0...index].delete(' ').size * 2
       draw.get_type_metrics(text[0..index]).width - draw.get_type_metrics(glyph).width + spacing unless glyph == ' '
     end
 
     [{}, { writing_mode: 'tb' }].each_with_index do |styles, axis|
-      rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: 12.5, letter_spacing: 2, **styles) }
+      rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: 50, letter_spacing: 2, **styles) }
       actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
       expect(actual).to match(expected.map { |value| a_value_within(2).of(value) })
     end
@@ -199,30 +197,51 @@ describe Magick::RVG, '#text' do
     end
   end
 
-  it 'keeps an incomplete character at the end of the text' do
+  # ImageMagick 7 rounds the widths, which would be visible in an enlarged viewbox.
+  it 'places the same glyphs at even distances' do
+    rvg = described_class.new(300, 60) { |canvas| canvas.text(0, 30, 'i' * 9).styles(font_size: 5, letter_spacing: 0.5) }
+    positions = text_primitives(rvg).map { |line| Float(line.split[1].split(',').first) }
+    distances = positions.each_cons(2).map { |from, to| to - from }
+
+    expect(distances).to all(be_within(0.01).of(distances.first))
+  end
+
+  # ImageMagick takes all the text for Latin-1 if it has an invalid byte, and has other widths then.
+  it 'does not use the kerning of text that is not valid UTF-8' do
+    strategy = Magick::RVG::Utility::LRTextStrategy.new(Magick::RVG::Utility::GraphicContext.new)
+    allow(strategy).to receive(:text_width).and_return(1)
+
+    ["\u3042\xE3\x81", "\xE9\u3042", "\u3042".b, "\u3042\u3044".encode('Shift_JIS')].each do |text|
+      expect(strategy.split_glyphs(text).join).to eq(text)
+      coords = strategy.text_rel_coords(text).first
+      expect(strategy.kern(coords, text)).to eq(coords)
+    end
+  end
+
+  it 'does not take the width of the circle that stands for a missing letter for kerning' do
     strategy = Magick::RVG::Utility::LRTextStrategy.new(Magick::RVG::Utility::GraphicContext.new)
 
-    expect(strategy.split_glyphs("a\xE3\x81").join).to eq("a\xE3\x81")
+    expect(strategy.kerning(' ', "\u0301")).to eq(0)
   end
 
   # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.
   it 'starts horizontal text at x and puts the box of each rotated glyph on y' do
     positions = lambda do |angle|
       rvg = described_class.new(300, 200) do |canvas|
-        canvas.text(100, 100, 'To').styles(glyph_orientation_horizontal: angle, font_size: 20, letter_spacing: 3)
+        canvas.text(100, 100, 'To W').styles(glyph_orientation_horizontal: angle, font_size: 20, letter_spacing: 3)
       end
       text_primitives(rvg).flat_map { |line| line.split[1].split(',').map { |value| Float(value) - 100 } }
     end
     draw = Magick::Draw.new
     draw.pointsize = 20
     metrics = draw.get_type_metrics('a')
-    t, o = %w[T o].map { |glyph| draw.get_type_metrics(glyph).width }
-    advance = (metrics.ascent - metrics.descent).round + 3
+    t, o, space, w = 'To W'.chars.map { |glyph| draw.get_type_metrics(glyph).width }
+    line_height = (metrics.ascent - metrics.descent).round
 
     {
-      90 => [-metrics.descent, -t, -metrics.descent + advance, -o],
-      180 => [t, -metrics.ascent, t + 3 + o, -metrics.ascent],
-      270 => [metrics.ascent, 0, metrics.ascent + advance, 0]
+      90 => [-metrics.descent, -t, -metrics.descent + line_height + 3, -o, -metrics.descent + (line_height * 3) + 6, -w],
+      180 => [t, -metrics.ascent, t + 3 + o, -metrics.ascent, t + o + space + 6 + w, -metrics.ascent],
+      270 => [metrics.ascent, 0, metrics.ascent + line_height + 3, 0, metrics.ascent + (line_height * 3) + 6, 0]
     }.each do |angle, expected|
       expect(positions.call(angle)).to match(expected.map { |value| a_value_within(0.01).of(value) })
     end

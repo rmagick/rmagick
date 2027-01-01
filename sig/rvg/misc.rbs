@@ -21,20 +21,24 @@ module Magick
   class RVG
     class Utility
       class TextStrategy
-        KERNING_SPAN: Integer
+        MEASURING_SIZE: Integer
+        MAX_KERNING: Float
 
         @ctx: GraphicContext
         @base_metrics: Magick::TypeMetric
         @text_widths: Hash[String, Float]
+        @measuring_draw: Magick::Draw?
 
         def initialize: (GraphicContext context) -> void
         def base_metrics: () -> Magick::TypeMetric
         def glyph_metrics: (Integer glyph_orientation, string glyph) -> [Integer | Float, Integer | Float]
         def text_width: (String text) -> Float
+        def measuring_draw: () -> Magick::Draw?
         def split_words: (String text) -> Array[String]
         def split_glyphs: (String word) -> Array[String]
         def text_rel_coords: (String text) -> [Array[Integer | Float], Array[Integer | Float]]
         def kern: (Array[Integer | Float] rel_coords, String text) -> Array[Integer | Float]
+        def kerning: (String glyph, String next_glyph) -> (Integer | Float)
         def anchor_offset: (Integer | Float length) -> (Integer | Float)
         def shift_baseline: () -> real
         def line_height: () -> Float
@@ -81,6 +85,8 @@ module Magick
         def affine: () -> Magick::AffineMatrix
         def baseline_shift: () -> (Symbol | String | real)
         def baseline_shift=: (interned | real value) -> void
+        def font_size: () -> Float
+        def font_size=: (Float points) -> void
         def text_anchor: () -> Symbol
         def text_anchor=: (Symbol anchor) -> void
         def glyph_orientation_vertical: () -> Integer
