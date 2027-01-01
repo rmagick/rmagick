@@ -402,7 +402,8 @@
           <dd>
             Applies only when :writing_mode='lr'. This style can have one of four values: 0, 90, 180, 270. The default is 0. This style specifies a rotation on
             each glyph. With the default value, each glyph appears in its "normal" (upright) orientation. With the other values, the y of the text is the
-            bottom of each rotated glyph. RVG rounds any other number to the closest of the four values.
+            bottom of the box of each rotated glyph. The box includes the ascent and the descent of the font. RVG rounds any other number to the closest of the
+            four values.
           </dd>
         </dl>
 

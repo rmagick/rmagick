@@ -187,8 +187,27 @@ module Magick
           [gx + @ctx.text_attrs.letter_spacing, gy]
         end
 
+        # Where the glyph is drawn from, relative to the bottom left corner of the box of the rotated glyph.
+        def glyph_origin(glyph)
+          case @ctx.text_attrs.glyph_orientation_horizontal
+          when 90
+            [-base_metrics.descent, -glyph_width(glyph)]
+          when 180
+            [glyph_width(glyph), -base_metrics.ascent]
+          when 270
+            [base_metrics.ascent, 0]
+          else
+            [0, 0]
+          end
+        end
+
+        # The width in glyph_metrics depends on the kerning with the 'a' on both sides.
+        def glyph_width(glyph)
+          @ctx.shadow.get_type_metrics(glyph).width
+        end
+
         def render(x, y, text)
-          x_rel_coords, y_rel_coords = text_rel_coords(text)
+          x_rel_coords = text_rel_coords(text).first
           dx = x_rel_coords.sum
 
           # We're handling the anchoring.
@@ -197,33 +216,15 @@ module Magick
           offset = anchor_offset(dx)
           x -= offset
 
-          # Align the first glyph such that its left edge
-          # is aligned on x and its bottom is aligned on y.
-          case @ctx.text_attrs.glyph_orientation_horizontal
-          when 90
-            x -= base_metrics.descent
-          when 180
-            x += x_rel_coords.shift - @ctx.text_attrs.letter_spacing
-            x_rel_coords << 0 # since we used an element we need to add a dummy
-            y -= base_metrics.ascent
-          when 270
-            x += base_metrics.ascent
-          end
-
           y += shift_baseline
 
           first_word = true
           split_words(text).each do |word|
-            unless first_word
-              x += x_rel_coords.shift
-              y_rel_coords.shift
-            end
+            x += x_rel_coords.shift unless first_word
             first_word = false
             word.chars.each do |glyph|
-              glyph_height = y_rel_coords.shift
-              y_shift = @ctx.text_attrs.glyph_orientation_horizontal == 90 ? glyph_height : 0
-
-              render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x, y - y_shift, glyph)
+              origin_x, origin_y = glyph_origin(glyph)
+              render_glyph(@ctx.text_attrs.glyph_orientation_horizontal, x + origin_x, y + origin_y, glyph)
               x += x_rel_coords.shift
             end
           end
