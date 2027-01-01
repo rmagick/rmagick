@@ -358,7 +358,8 @@
 
           <dd>
             There are two possible values for :writing_mode, 'lr' for left-to-right (most Latin-based documents) and 'tb' for top-to-bottom (or vertical) text
-            such as for column labels. The default is 'lr'.
+            such as for column labels. The default is 'lr'. In vertical text, the x of the text is the center of the column, and the y is the top of the
+            first glyph unless :text_anchor moves the text.
           </dd>
 
           <dt>:baseline_shift</dt>
@@ -393,14 +394,15 @@
           <dd>
             Applies only when :writing_mode='tb'. This style can have one of four values: 0, 90, 180, 270. The default is 90. This style specifies a rotation on
             each glyph. With the default value, each glyph is rotated 90 degrees. When :glyph_orientation_vertical=0 each glyph appears in its "normal"
-            (upright) orientation.
+            (upright) orientation. RVG rounds any other number to the closest of the four values.
           </dd>
 
           <dt>:glyph_orientation_horizontal</dt>
 
           <dd>
             Applies only when :writing_mode='lr'. This style can have one of four values: 0, 90, 180, 270. The default is 0. This style specifies a rotation on
-            each glyph. With the default value, each glyph appears in its "normal" (upright) orientation.
+            each glyph. With the default value, each glyph appears in its "normal" (upright) orientation. RVG rounds any other number to the closest of the
+            four values.
           </dd>
         </dl>
 
