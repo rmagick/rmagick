@@ -348,6 +348,41 @@ describe Magick::RVG, '#text' do
     expect(text_primitives(rvg)).to eq(first)
   end
 
+  # Regression: `d` had no effect on an element that has no string of its own.
+  it 'moves the text position by d without a string' do
+    rvg = described_class.new(300, 60) do |canvas|
+      canvas.text(10, 30).d(20, 5).tspan('one')
+      canvas.text(10, 30).tref(Magick::RVG::Tspan.new('two')).d(20, 5)
+      canvas.text(10, 30) do |text|
+        text.tspan(nil).d(20, 5)
+        text.tspan('three')
+      end
+    end
+
+    expect(text_primitives(rvg)).to eq(["text 30,35 'one'\n", "text 30,35 'two'\n", "text 30,35 'three'\n"])
+  end
+
+  # Regression: The block was ignored.
+  it 'yields the new tspan to the block of tspan' do
+    yielded = []
+    one = Magick::RVG::Text.new.tspan('one') { |tspan| yielded << tspan }
+    two = one.tspan('two') { |tspan| yielded << tspan }
+
+    expect(yielded).to match([equal(one), equal(two)])
+  end
+
+  it 'rotates the text about the position that d gives' do
+    [
+      ->(canvas) { canvas.text(10, 30, 'one').d(20, 5).rotate(90) },
+      ->(canvas) { canvas.text(10, 30).tref(Magick::RVG::Tspan.new('one')).d(20, 5).rotate(90) }
+    ].each do |draw|
+      gc = Magick::RVG::Utility::GraphicContext.new
+      described_class.new(300, 60, &draw).add_outermost_primitives(gc)
+
+      expect(gc.inspect).to match(/^translate 30,35\nrotate 90\ntranslate -30,-35\n(.*\n)*text 30,35 'one'$/)
+    end
+  end
+
   it 'draws the text of a pattern in the same place for each shape' do
     pattern = Magick::RVG::Pattern.new(40, 40) { |canvas| canvas.text(2, 30, 'one') }
     rvg = described_class.new(100, 50) do |canvas|

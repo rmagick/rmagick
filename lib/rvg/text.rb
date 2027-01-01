@@ -32,9 +32,9 @@ module Magick
 
       # Create a new text chunk. Each chunk can have its own initial position and styles.
       # If <tt>x</tt> and <tt>y</tt> are omitted the text starts at the current text
-      # position.
-      def tspan(text, x = nil, y = nil)
-        tspan = Tspan.new(text, x, y)
+      # position. Yields the new chunk to a block if one is present.
+      def tspan(text, x = nil, y = nil, &)
+        tspan = Tspan.new(text, x, y, &)
         tspan.parent = self
         @tspans << tspan
         tspan
@@ -62,21 +62,21 @@ module Magick
 
       # @private
       def add_text_primitives(gc, cursor)
+        cursor.x += @dx
+        cursor.y += @dy
         return if !@text && @tspans.empty?
 
         gc.push
-        x = cursor.x + @dx
-        y = cursor.y + @dy
         if @rotation != 0
-          gc.translate(x, y)
+          gc.translate(cursor.x, cursor.y)
           gc.rotate(@rotation)
-          gc.translate(-x, -y)
+          gc.translate(-cursor.x, -cursor.y)
         end
         add_style_primitives(gc)
         if @text
-          x2, y2 = gc.text(x, y, @text)
-          cursor.x = x + x2
-          cursor.y = y + y2
+          x2, y2 = gc.text(cursor.x, cursor.y, @text)
+          cursor.x += x2
+          cursor.y += y2
         end
         @tspans.each do |tspan|
           tspan.add_text_primitives(gc, cursor)
