@@ -157,17 +157,17 @@ describe Magick::RVG, '#text' do
     metrics = draw.get_type_metrics('a')
     line_height = (metrics.ascent - metrics.descent).round
     line_center = (metrics.ascent + metrics.descent) / 2
-    i, w, both = %w[i W iW].map { |text| draw.get_type_metrics(text).width }
+    t, o, both = %w[T o To].map { |text| draw.get_type_metrics(text).width }
 
     [0, 3].product([0, 90, 180, 270]).each do |spacing, angle|
       rvg = described_class.new(300, 200) do |canvas|
-        canvas.text(100, 100, 'iW').styles(writing_mode: 'tb', glyph_orientation_vertical: angle, font_size: 20, letter_spacing: spacing)
+        canvas.text(100, 100, 'To').styles(writing_mode: 'tb', glyph_orientation_vertical: angle, font_size: 20, letter_spacing: spacing)
       end
       expected = {
-        0 => [-i / 2, metrics.ascent, -w / 2, metrics.ascent + line_height + spacing],
-        90 => [-line_center, 0, -line_center, both - w + spacing],
-        180 => [i / 2, -metrics.descent, w / 2, -metrics.descent + line_height + spacing],
-        270 => [line_center, i, line_center, i + spacing + w]
+        0 => [-t / 2, metrics.ascent, -o / 2, metrics.ascent + line_height + spacing],
+        90 => [-line_center, 0, -line_center, both - o + spacing],
+        180 => [t / 2, -metrics.descent, o / 2, -metrics.descent + line_height + spacing],
+        270 => [line_center, t, line_center, t + spacing + o]
       }[angle]
 
       actual = text_primitives(rvg).flat_map { |line| line.split[1].split(',').map { |value| Float(value) - 100 } }
@@ -177,11 +177,12 @@ describe Magick::RVG, '#text' do
 
   # Regression: The glyphs did not have the kerning of their neighbors, and the rounding errors added up.
   it 'places the glyphs as ImageMagick does, apart from letter_spacing' do
-    text = 'ToAVWWWW.' * 5
+    text = 'To AVWWWW. ' * 4
     draw = Magick::Draw.new
     draw.pointsize = 12.5
-    expected = text.each_char.with_index.map do |glyph, index|
-      draw.get_type_metrics(text[0..index]).width - draw.get_type_metrics(glyph).width + (index * 2)
+    expected = text.each_char.with_index.filter_map do |glyph, index|
+      spacing = text[0...index].delete(' ').size * 2
+      draw.get_type_metrics(text[0..index]).width - draw.get_type_metrics(glyph).width + spacing unless glyph == ' '
     end
 
     [{}, { writing_mode: 'tb' }].each_with_index do |styles, axis|
@@ -208,20 +209,19 @@ describe Magick::RVG, '#text' do
   it 'starts horizontal text at x and puts the box of each rotated glyph on y' do
     positions = lambda do |angle|
       rvg = described_class.new(300, 200) do |canvas|
-        canvas.text(100, 100, 'T W').styles(glyph_orientation_horizontal: angle, font_size: 20, letter_spacing: 3)
+        canvas.text(100, 100, 'To').styles(glyph_orientation_horizontal: angle, font_size: 20, letter_spacing: 3)
       end
       text_primitives(rvg).flat_map { |line| line.split[1].split(',').map { |value| Float(value) - 100 } }
     end
     draw = Magick::Draw.new
     draw.pointsize = 20
     metrics = draw.get_type_metrics('a')
-    t, w = %w[T W].map { |glyph| draw.get_type_metrics(glyph).width }
-    advance = ((metrics.ascent - metrics.descent).round * 2) + 3
-    upright_advance = positions.call(0)[2]
+    t, o = %w[T o].map { |glyph| draw.get_type_metrics(glyph).width }
+    advance = (metrics.ascent - metrics.descent).round + 3
 
     {
-      90 => [-metrics.descent, -t, -metrics.descent + advance, -w],
-      180 => [t, -metrics.ascent, upright_advance + w, -metrics.ascent],
+      90 => [-metrics.descent, -t, -metrics.descent + advance, -o],
+      180 => [t, -metrics.ascent, t + 3 + o, -metrics.ascent],
       270 => [metrics.ascent, 0, metrics.ascent + advance, 0]
     }.each do |angle, expected|
       expect(positions.call(angle)).to match(expected.map { |value| a_value_within(0.01).of(value) })
