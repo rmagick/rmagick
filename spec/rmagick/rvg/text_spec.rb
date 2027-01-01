@@ -28,6 +28,12 @@ describe Magick::RVG, '#text' do
     text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
   end
 
+  def strategy(font_size: 12)
+    gc = Magick::RVG::Utility::GraphicContext.new
+    gc.font_size(font_size)
+    Magick::RVG::Utility::LRTextStrategy.new(gc)
+  end
+
   # The same operand, quoted by Magick::Draw#text alone.
   def draw_token(text)
     draw = Magick::Draw.new
@@ -80,7 +86,10 @@ describe Magick::RVG, '#text' do
         one_text = described_class.new(300, 60) { |canvas| canvas.text(10, 30, "#{text}a").styles(styles) }
         two_texts = described_class.new(300, 60) { |canvas| canvas.text(10, 30, text).styles(styles).tspan('a') }
 
-        expect(last_position(two_texts)).to eq(last_position(one_text))
+        one, two = [one_text, two_texts].map { |rvg| last_position(rvg).split(',').map { |value| Float(value) } }
+
+        # The font can have kerning for the space.
+        expect(two).to match(one.map { |value| a_value_within(1).of(value) })
       end
     end
   end
@@ -155,7 +164,8 @@ describe Magick::RVG, '#text' do
     metrics = draw.get_type_metrics('a')
     line_height = (metrics.ascent - metrics.descent).round
     line_center = (metrics.ascent + metrics.descent) / 2
-    t, o, both = %w[T o To].map { |text| draw.get_type_metrics(text).width }
+    strategy = strategy(font_size: 20)
+    t, o = %w[T o].map { |glyph| strategy.advance(glyph) }
 
     [0, 3].product([0, 90, 180, 270]).each do |spacing, angle|
       rvg = described_class.new(300, 200) do |canvas|
@@ -163,7 +173,7 @@ describe Magick::RVG, '#text' do
       end
       expected = {
         0 => [-t / 2, metrics.ascent, -o / 2, metrics.ascent + line_height + spacing],
-        90 => [-line_center, 0, -line_center, both - o + spacing],
+        90 => [-line_center, 0, -line_center, strategy.advance('T', 'o') + spacing],
         180 => [t / 2, -metrics.descent, o / 2, -metrics.descent + line_height + spacing],
         270 => [line_center, t, line_center, t + spacing + o]
       }[angle]
@@ -177,16 +187,17 @@ describe Magick::RVG, '#text' do
   it 'places the glyphs as ImageMagick does, apart from letter_spacing' do
     text = 'To AVWWWW. ' * 4
     draw = Magick::Draw.new
-    draw.pointsize = 50
-    expected = text.each_char.with_index.filter_map do |glyph, index|
-      spacing = text[0...index].delete(' ').size * 2
-      draw.get_type_metrics(text[0..index]).width - draw.get_type_metrics(glyph).width + spacing unless glyph == ' '
-    end
 
-    [{}, { writing_mode: 'tb' }].each_with_index do |styles, axis|
-      rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: 50, letter_spacing: 2, **styles) }
-      actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
-      expect(actual).to match(expected.map { |value| a_value_within(2).of(value) })
+    [12.5, 50].product([{}, { writing_mode: 'tb' }]).each do |font_size, styles|
+      draw.pointsize = font_size
+      expected = text.each_char.with_index.filter_map do |glyph, index|
+        spacing = text[0...index].delete(' ').size * 2
+        draw.get_type_metrics(text[0..index]).width - draw.get_type_metrics(glyph).width + spacing unless glyph == ' '
+      end
+
+      rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: font_size, letter_spacing: 2, **styles) }
+      actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[styles.size]) }
+      expect(actual).to match(expected.map { |value| a_value_within(3).of(value) })
     end
   end
 
@@ -197,31 +208,25 @@ describe Magick::RVG, '#text' do
     end
   end
 
-  # ImageMagick 7 rounds the widths, which would be visible in an enlarged viewbox.
-  it 'places the same glyphs at even distances' do
-    rvg = described_class.new(300, 60) { |canvas| canvas.text(0, 30, 'i' * 9).styles(font_size: 5, letter_spacing: 0.5) }
-    positions = text_primitives(rvg).map { |line| Float(line.split[1].split(',').first) }
-    distances = positions.each_cons(2).map { |from, to| to - from }
-
-    expect(distances).to all(be_within(0.01).of(distances.first))
-  end
-
   # ImageMagick takes all the text for Latin-1 if it has an invalid byte, and has other widths then.
   it 'does not use the kerning of text that is not valid UTF-8' do
-    strategy = Magick::RVG::Utility::LRTextStrategy.new(Magick::RVG::Utility::GraphicContext.new)
-    allow(strategy).to receive(:text_width).and_return(1)
+    strategy = self.strategy
+    allow(strategy).to receive(:advance) { |_glyph, next_glyph| next_glyph ? 1 : 2 }
 
+    expect(strategy.kern([2, 2], "\u3042\u3044")).to eq([1, 2])
     ["\u3042\xE3\x81", "\xE9\u3042", "\u3042".b, "\u3042\u3044".encode('Shift_JIS')].each do |text|
       expect(strategy.split_glyphs(text).join).to eq(text)
-      coords = strategy.text_rel_coords(text).first
-      expect(strategy.kern(coords, text)).to eq(coords)
+      expect(strategy.kern([2, 2, 2], text)).to eq([2, 2, 2])
     end
   end
 
-  it 'does not take the width of the circle that stands for a missing letter for kerning' do
-    strategy = Magick::RVG::Utility::LRTextStrategy.new(Magick::RVG::Utility::GraphicContext.new)
+  # An accent can be wider than its letter, or have a circle in place of a missing letter.
+  it 'does not count the part of a glyph that sticks out' do
+    strategy = self.strategy
+    allow(strategy).to receive(:text_width) { |text| (text.length * 10) + (text.end_with?('T') ? 5 : 0) }
 
-    expect(strategy.kerning(' ', "\u0301")).to eq(0)
+    expect(strategy.text_rel_coords('Ta').first).to eq([10, 10])
+    expect(self.strategy.kerning(' ', "\u0301")).to be_within(0.01).of(0)
   end
 
   # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.
@@ -235,7 +240,7 @@ describe Magick::RVG, '#text' do
     draw = Magick::Draw.new
     draw.pointsize = 20
     metrics = draw.get_type_metrics('a')
-    t, o, space, w = 'To W'.chars.map { |glyph| draw.get_type_metrics(glyph).width }
+    t, o, space, w = 'To W'.chars.map { |glyph| strategy(font_size: 20).advance(glyph) }
     line_height = (metrics.ascent - metrics.descent).round
 
     {

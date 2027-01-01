@@ -72,9 +72,10 @@ module Magick
         # ImageMagick 7 rounds the widths up to integers, and the errors add up in text that is drawn glyph by
         # glyph. So measure the glyphs at this size. ImageMagick 6 does not round, and its widths do not scale.
         MEASURING_SIZE = 250
+        ROUNDED_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7
         # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
-        MAX_KERNING = 0.25
-        private_constant :MEASURING_SIZE, :MAX_KERNING
+        MAX_KERNING = 0.35
+        private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING
 
         def initialize(context)
           @ctx = context
@@ -88,7 +89,7 @@ module Magick
 
         def glyph_metrics(glyph_orientation, glyph)
           h = (line_height + 0.5).to_i
-          w = text_width(glyph)
+          w = advance(glyph)
           if glyph_orientation.zero? || glyph_orientation == 180
             [w, h]
           else
@@ -96,20 +97,39 @@ module Magick
           end
         end
 
+        # ImageMagick draws smaller text at 1pt.
+        def font_size
+          [@ctx.text_attrs.font_size, 1.0].max
+        end
+
         def text_width(text)
           @text_widths ||= {}
           @text_widths[text] ||= begin
-            font_size = @ctx.text_attrs.font_size
-            if Magick::IMAGEMAGICK_VERSION.to_i >= 7 && font_size.between?(0, MEASURING_SIZE)
-              measuring_draw.get_type_metrics(text).width * font_size / MEASURING_SIZE
-            else
-              @ctx.shadow.get_type_metrics(text).width
-            end
+            draw, scale = measuring_draw
+            draw.get_type_metrics(text).width * scale
           end
         end
 
         def measuring_draw
-          @measuring_draw ||= @ctx.shadow.dup.tap { |draw| draw.pointsize = MEASURING_SIZE }
+          @measuring_draw ||= begin
+            if ROUNDED_WIDTHS && font_size < MEASURING_SIZE
+              draw = @ctx.shadow.dup
+              draw.pointsize = MEASURING_SIZE
+              draw.get_type_metrics('|')
+              [draw, font_size / MEASURING_SIZE]
+            else
+              [@ctx.shadow, 1]
+            end
+          rescue Magick::ImageMagickError
+            # A bitmap font, such as Noto Color Emoji, has only its own sizes.
+            [@ctx.shadow, 1]
+          end
+        end
+
+        # How far the next glyph starts from this one. The width of a single glyph is not the same, because it
+        # has the parts that stick out, such as an accent. Fonts have no kerning for '|'.
+        def advance(glyph, next_glyph = '|')
+          text_width(glyph + next_glyph) - text_width(next_glyph)
         end
 
         def split_words(text)
@@ -173,8 +193,8 @@ module Magick
           unicode = pair.ascii_only? || (pair.encoding == Encoding::UTF_8 && pair.valid_encoding?)
           return 0 unless unicode
 
-          distance = text_width(pair) - text_width(glyph) - text_width(next_glyph)
-          distance.abs < MAX_KERNING * @ctx.text_attrs.font_size ? distance : 0
+          distance = advance(glyph, next_glyph) - advance(glyph)
+          distance.abs < MAX_KERNING * font_size ? distance : 0
         end
 
         def anchor_offset(length)
@@ -237,9 +257,9 @@ module Magick
         def glyph_origin(glyph)
           case @ctx.text_attrs.glyph_orientation_horizontal
           when 90
-            [-base_metrics.descent, -text_width(glyph)]
+            [-base_metrics.descent, -advance(glyph)]
           when 180
-            [text_width(glyph), -base_metrics.ascent]
+            [advance(glyph), -base_metrics.ascent]
           when 270
             [base_metrics.ascent, 0]
           else
@@ -821,7 +841,7 @@ module Magick
         def font_size(points)
           @gc.font_size(points)
           @shadow[-1].pointsize = points
-          @text_attrs.font_size = points.to_f
+          @text_attrs.font_size = Float(points)
           nil
         end
 
