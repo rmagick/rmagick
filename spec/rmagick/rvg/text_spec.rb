@@ -116,6 +116,38 @@ describe Magick::RVG, '#text' do
     expect(unknown).to eq(start)
   end
 
+  # Regression: A percentage moved the text down with any sign, and the width of the first glyph changed the distance.
+  it 'moves the text for baseline_shift' do
+    position = lambda do |text, styles|
+      rvg = described_class.new(300, 200) { |canvas| canvas.text(100, 100, text).styles(font_size: 20, **styles) }
+      text_primitives(rvg).first.split[1].split(',').map { |value| Float(value) }
+    end
+    draw = Magick::Draw.new
+    draw.pointsize = 20
+    metrics = draw.get_type_metrics('a')
+    line_height = metrics.ascent - metrics.descent
+    distances = [
+      ['super', line_height / 2],
+      ['sub', -line_height / 2],
+      ['50%', line_height / 2],
+      ['-25%', -line_height / 4],
+      ['12.5%', line_height / 8],
+      [:"50%", line_height / 2],
+      ['x50%', 0],
+      ['50%x', 0],
+      [5, 5],
+      [-5, -5]
+    ]
+
+    %w[i W].product(distances).each do |text, (shift, distance)|
+      x, y = position.call(text, {})
+      expect(position.call(text, { baseline_shift: shift })).to match([x, a_value_within(0.01).of(y - distance)])
+
+      x, y = position.call(text, { writing_mode: 'tb' })
+      expect(position.call(text, { writing_mode: 'tb', baseline_shift: shift })).to match([a_value_within(0.01).of(x + distance), y])
+    end
+  end
+
   it 'splits the text at WORD_SEP' do
     [
       [/ /, 'a b', %w[a b]],

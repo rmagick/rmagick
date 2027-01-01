@@ -138,27 +138,25 @@ module Magick
           end
         end
 
-        def shift_baseline(glyph_orientation, glyph)
-          glyph_dimensions = @ctx.shadow.get_type_metrics(glyph)
-          x = if glyph_orientation.zero? || glyph_orientation == 180
-                glyph_dimensions.width
-              else
-                glyph_dimensions.ascent - glyph_dimensions.descent
-              end
-          case @ctx.text_attrs.baseline_shift
+        # How far baseline_shift moves the text down. In vertical text, this is to the left.
+        def shift_baseline
+          case shift = @ctx.text_attrs.baseline_shift
           when :baseline
-            x = 0
+            0
           when :sub
-
+            line_height / 2
           when :super
-            x = -x
-          when /[-+]?(\d+)%/
-            m = Regexp.last_match(1) == '-' ? -1.0 : 1.0
-            x = (m * x * Regexp.last_match(1).to_f / 100.0)
+            -line_height / 2
+          when String
+            -line_height * shift.to_f / 100
           else
-            x = -@ctx.text_attrs.baseline_shift
+            -shift
           end
-          x
+        end
+
+        def line_height
+          metrics = @ctx.shadow.get_type_metrics('a')
+          metrics.ascent - metrics.descent
         end
 
         def render_glyph(glyph_orientation, x, y, glyph)
@@ -210,7 +208,7 @@ module Magick
             x_rel_coords << 0
           end
 
-          y += shift_baseline(@ctx.text_attrs.glyph_orientation_horizontal, text[0, 1])
+          y += shift_baseline
 
           first_word = true
           split_words(text).each do |word|
@@ -273,7 +271,7 @@ module Magick
             y_rel_coords << 0 # since we used an element we need to add a dummy
           end
 
-          x -= shift_baseline(@ctx.text_attrs.glyph_orientation_vertical, text[0, 1])
+          x -= shift_baseline
 
           first_word = true
           split_words(text).each do |word|
@@ -728,7 +726,9 @@ module Magick
           @text_attrs.baseline_shift = case value
                                        when 'baseline', 'sub', 'super'
                                          value.to_sym
-                                       when /[-+]?\d+%/, Numeric
+                                       when /\A\s*[-+]?\d*\.?\d+%\s*\z/
+                                         Regexp.last_match(0)
+                                       when Numeric
                                          value
                                        else
                                          :baseline
