@@ -35,6 +35,7 @@ void Init_RMagick(void);
 static void test_Magick_version(void);
 static void version_constants(void);
 static void features_constant(void);
+static void delegates_constant(void);
 
 
 /*
@@ -1143,6 +1144,7 @@ Init_RMagick2(void)
 
     version_constants();
     features_constant();
+    delegates_constant();
 
     /*-----------------------------------------------------------------------*/
     /* Class Magick::Enum                                                    */
@@ -2064,4 +2066,23 @@ features_constant(void)
     rb_define_const(Module_Magick, "Magick_features", features);
 
     RB_GC_GUARD(features);
+}
+
+
+/**
+ * Create Delegates constant.
+ *
+ * No Ruby usage (internal function)
+ */
+static void
+delegates_constant(void)
+{
+    VALUE delegates;
+
+    delegates = rb_str_new2(GetMagickDelegates());
+
+    rb_obj_freeze(delegates);
+    rb_define_const(Module_Magick, "Magick_delegates", delegates);
+
+    RB_GC_GUARD(delegates);
 }

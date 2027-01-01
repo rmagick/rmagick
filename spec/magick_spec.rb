@@ -3,6 +3,12 @@
 require "open3"
 
 RSpec.describe Magick do
+  describe '::Magick_delegates' do
+    it 'works' do
+      expect(Magick::Magick_delegates).to be_instance_of(String)
+    end
+  end
+
   describe '::Magick_features' do
     it 'works' do
       expect(Magick::Magick_features).to be_instance_of(String)
