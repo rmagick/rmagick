@@ -80,7 +80,8 @@ module Magick
         def initialize(context, text = '')
           @ctx = context
           @ctx.shadow.affine = @ctx.text_attrs.affine
-          @letter = unicode?(text) ? text[/[[:alpha:]]/].to_s : ''
+          # Noto Sans CJK has other widths and kerning for punctuation and digits if the text has no letter.
+          @context = text.scrub.match?(/[[:alpha:]]/) ? 'a|' : ''
         end
 
         # ImageMagick takes other bytes for Latin-1, or for other characters.
@@ -112,9 +113,8 @@ module Magick
         # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
         # part of the last glyph that sticks out, such as an accent. Fonts have no kerning for '|'.
         def text_width(text)
-          # Noto Sans CJK has other widths and kerning for punctuation if the text has no letter.
-          letter = "#{@letter}|" if unicode?(text) && !text.match?(/\A\p{M}|[[:alpha:]]/u)
-          measure("#{letter}#{text}|") - measure("#{letter}|")
+          context = @context if unicode?(text) && !text.match?(/\A\p{M}/u)
+          measure("#{context}#{text}|") - measure("#{context}|")
         end
 
         def measure(text)
@@ -122,23 +122,21 @@ module Magick
           @widths[text] ||= begin
             draw, scale = measuring_draw
             draw.get_type_metrics(text).width * scale
+          rescue Magick::ImageMagickError
+            raise if draw.equal?(@ctx.shadow)
+
+            # A bitmap font, such as Noto Color Emoji, has only its own sizes.
+            @measuring_draw = [@ctx.shadow, 1]
+            retry
           end
         end
 
         def measuring_draw
-          @measuring_draw ||= begin
-            if ROUNDED_WIDTHS && font_size < MEASURING_SIZE
-              draw = @ctx.shadow.dup
-              draw.pointsize = MEASURING_SIZE
-              draw.get_type_metrics('|')
-              [draw, font_size / MEASURING_SIZE]
-            else
-              [@ctx.shadow, 1]
-            end
-          rescue Magick::ImageMagickError
-            # A bitmap font, such as Noto Color Emoji, has only its own sizes.
-            [@ctx.shadow, 1]
-          end
+          @measuring_draw ||= if ROUNDED_WIDTHS && font_size < MEASURING_SIZE
+                                [@ctx.shadow.dup.tap { |draw| draw.pointsize = MEASURING_SIZE }, font_size / MEASURING_SIZE]
+                              else
+                                [@ctx.shadow, 1]
+                              end
         end
 
         def split_words(text)
@@ -163,9 +161,11 @@ module Magick
         end
 
         # An accent in a separate character belongs to the glyph before it. String#grapheme_clusters
-        # loses the bytes of an incomplete character at the end, so do not use it for invalid text.
+        # loses the bytes of an incomplete character at the end, so do not use it for invalid parts.
         def split_glyphs(word)
-          word.valid_encoding? ? word.grapheme_clusters : word.chars
+          return word.grapheme_clusters if word.valid_encoding?
+
+          word.each_char.chunk(&:valid_encoding?).flat_map { |valid, chars| valid ? chars.join.grapheme_clusters : chars }
         end
 
         def text_rel_coords(text)

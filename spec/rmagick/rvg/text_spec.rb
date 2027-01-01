@@ -164,7 +164,7 @@ describe Magick::RVG, '#text' do
     metrics = draw.get_type_metrics('a')
     line_height = (metrics.ascent - metrics.descent).round
     line_center = (metrics.ascent + metrics.descent) / 2
-    strategy = strategy(font_size: 20)
+    strategy = strategy(text: 'To', font_size: 20)
     t, o = %w[T o].map { |glyph| strategy.text_width(glyph) }
 
     [0, 3].product([0, 90, 180, 270]).each do |spacing, angle|
@@ -188,7 +188,7 @@ describe Magick::RVG, '#text' do
     text = 'To AVWWW." ' * 4
     draw = Magick::Draw.new
 
-    [12.5, 50].product([{}, { writing_mode: 'tb' }]).each do |font_size, styles|
+    [12.5, 50].product([[{}, 0], [{ writing_mode: 'tb' }, 1]]).each do |font_size, (styles, axis)|
       draw.pointsize = font_size
       expected = text.each_char.with_index.filter_map do |glyph, index|
         spacing = text[0...index].delete(' ').size * 2
@@ -196,7 +196,7 @@ describe Magick::RVG, '#text' do
       end
 
       rvg = described_class.new(300, 300) { |canvas| canvas.text(0, 0, text).styles(font_size: font_size, letter_spacing: 2, **styles) }
-      actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[styles.size]) }
+      actual = text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
       expect(actual).to match(expected.map { |value| a_value_within(3).of(value) })
     end
   end
@@ -206,6 +206,7 @@ describe Magick::RVG, '#text' do
     [{ letter_spacing: 1 }, { glyph_orientation_horizontal: 90 }, { writing_mode: 'tb' }].each do |styles|
       expect(text_tokens("e\u0301a", **styles)).to eq([draw_token("e\u0301"), draw_token('a')])
     end
+    expect(strategy.split_glyphs("e\u0301a\xFF\u3042\xE3\x81")).to eq(["e\u0301", 'a', "\xFF", "\u3042", "\xE3", "\x81"])
   end
 
   # ImageMagick takes all the text for Latin-1 if it has an invalid byte, and has other widths then.
@@ -234,11 +235,13 @@ describe Magick::RVG, '#text' do
     expect(strategy.kerning(' ', "\u0301")).to eq(0)
   end
 
-  it 'measures punctuation as in text that has the same letters' do
-    strategy = self.strategy(text: "don\u2019t")
-    allow(strategy).to receive(:measure) { |text| text.length * (text.include?('d') ? 5 : 10) }
+  it 'measures punctuation as in text that has letters' do
+    [["\u00b5 don\u2019t", 5], ["1\u20192", 10]].each do |text, width|
+      strategy = strategy(text: text)
+      allow(strategy).to receive(:measure) { |measured| measured.length * (measured.include?('a') ? 5 : 10) }
 
-    expect(strategy.text_width("\u2019")).to eq(5)
+      expect(strategy.text_width("\u2019")).to eq(width)
+    end
   end
 
   # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.
@@ -252,7 +255,8 @@ describe Magick::RVG, '#text' do
     draw = Magick::Draw.new
     draw.pointsize = 20
     metrics = draw.get_type_metrics('a')
-    t, o, space, w = 'To W'.chars.map { |glyph| strategy(font_size: 20).text_width(glyph) }
+    strategy = strategy(text: 'To W', font_size: 20)
+    t, o, space, w = 'To W'.chars.map { |glyph| strategy.text_width(glyph) }
     line_height = (metrics.ascent - metrics.descent).round
 
     {

@@ -27,7 +27,7 @@ module Magick
 
         @ctx: GraphicContext
         @base_metrics: Magick::TypeMetric
-        @letter: String
+        @context: String
         @widths: Hash[String, Float]
         @measuring_draw: [Magick::Draw?, Integer | Float]
 
