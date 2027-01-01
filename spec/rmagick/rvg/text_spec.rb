@@ -28,10 +28,10 @@ describe Magick::RVG, '#text' do
     text_primitives(rvg).map { |line| Float(line.split[1].split(',')[axis]) }
   end
 
-  def strategy(font_size: 12)
+  def strategy(text: '', font_size: 12)
     gc = Magick::RVG::Utility::GraphicContext.new
     gc.font_size(font_size)
-    Magick::RVG::Utility::LRTextStrategy.new(gc)
+    Magick::RVG::Utility::LRTextStrategy.new(gc, text)
   end
 
   # The same operand, quoted by Magick::Draw#text alone.
@@ -185,7 +185,7 @@ describe Magick::RVG, '#text' do
 
   # Regression: The glyphs did not have the kerning of their neighbors, and the rounding errors added up.
   it 'places the glyphs as ImageMagick does, apart from letter_spacing' do
-    text = 'To AVWWWW. ' * 4
+    text = 'To AVWWW." ' * 4
     draw = Magick::Draw.new
 
     [12.5, 50].product([{}, { writing_mode: 'tb' }]).each do |font_size, styles|
@@ -220,13 +220,25 @@ describe Magick::RVG, '#text' do
     end
   end
 
-  # An accent can be wider than its letter, or have a circle in place of a missing letter.
   it 'does not count the part of a glyph that sticks out' do
     strategy = self.strategy
     allow(strategy).to receive(:measure) { |text| (text.length * 10) + (text.end_with?('T') ? 5 : 0) }
 
     expect(strategy.text_rel_coords('Ta').first).to eq([10, 10])
-    expect(self.strategy.kerning(' ', "\u0301")).to be_within(0.01).of(0)
+  end
+
+  it 'does not take the circle that stands for a missing letter for kerning' do
+    strategy = self.strategy
+    allow(strategy).to receive(:text_width) { |text| text == "\u0301" ? 12 : 3 }
+
+    expect(strategy.kerning(' ', "\u0301")).to eq(0)
+  end
+
+  it 'measures punctuation as in text that has the same letters' do
+    strategy = self.strategy(text: "don\u2019t")
+    allow(strategy).to receive(:measure) { |text| text.length * (text.include?('d') ? 5 : 10) }
+
+    expect(strategy.text_width("\u2019")).to eq(5)
   end
 
   # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.

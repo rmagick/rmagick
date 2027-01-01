@@ -77,9 +77,15 @@ module Magick
         MAX_KERNING = 0.35
         private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING
 
-        def initialize(context)
+        def initialize(context, text = '')
           @ctx = context
           @ctx.shadow.affine = @ctx.text_attrs.affine
+          @letter = unicode?(text) ? text[/[[:alpha:]]/].to_s : ''
+        end
+
+        # ImageMagick takes other bytes for Latin-1, or for other characters.
+        def unicode?(text)
+          text.ascii_only? || (text.encoding == Encoding::UTF_8 && text.valid_encoding?)
         end
 
         # The ascent and descent are the same for every text in the font.
@@ -106,14 +112,17 @@ module Magick
         # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
         # part of the last glyph that sticks out, such as an accent. Fonts have no kerning for '|'.
         def text_width(text)
-          @text_widths ||= {}
-          @bar_width ||= measure('|')
-          @text_widths[text] ||= measure(text + '|') - @bar_width
+          # Noto Sans CJK has other widths and kerning for punctuation if the text has no letter.
+          letter = "#{@letter}|" if unicode?(text) && !text.match?(/\A\p{M}|[[:alpha:]]/u)
+          measure("#{letter}#{text}|") - measure("#{letter}|")
         end
 
         def measure(text)
-          draw, scale = measuring_draw
-          draw.get_type_metrics(text).width * scale
+          @widths ||= {}
+          @widths[text] ||= begin
+            draw, scale = measuring_draw
+            draw.get_type_metrics(text).width * scale
+          end
         end
 
         def measuring_draw
@@ -189,9 +198,7 @@ module Magick
 
         def kerning(glyph, next_glyph)
           pair = glyph + next_glyph
-          # ImageMagick takes other bytes for Latin-1, or for other characters.
-          unicode = pair.ascii_only? || (pair.encoding == Encoding::UTF_8 && pair.valid_encoding?)
-          return 0 unless unicode
+          return 0 unless unicode?(pair)
 
           distance = text_width(pair) - text_width(glyph) - text_width(next_glyph)
           distance.abs < MAX_KERNING * font_size ? distance : 0
@@ -985,7 +992,7 @@ module Magick
           return [0, 0] if text.empty?
 
           text_renderer = if @text_attrs.non_default?
-                            TEXT_STRATEGIES[@text_attrs.writing_mode].new(self)
+                            TEXT_STRATEGIES[@text_attrs.writing_mode].new(self, text)
                           else
                             DefaultTextStrategy.new(self)
                           end
