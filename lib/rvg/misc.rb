@@ -75,21 +75,20 @@ module Magick
         ROUNDED_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7
         # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
         MAX_KERNING = 0.35
-        CJK_LETTER = /[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u
-        private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING, :CJK_LETTER
+        LETTER = /[\p{Latin}\p{Greek}\p{Cyrillic}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u
+        private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING, :LETTER
 
         def initialize(context, text = '')
           @ctx = context
           @ctx.shadow.affine = @ctx.text_attrs.affine
-          @prefix = measuring_prefix(text.scrub)
+          @prefix = text.chars.reverse_each.lazy.filter_map { |char| measuring_prefix(char) }.first
         end
 
-        # The widths and the kerning of punctuation and digits depend on the letters before them in
-        # some fonts, such as Noto Serif CJK.
-        def measuring_prefix(text)
-          return '' unless unicode?(text) && text.match?(/[[:alpha:]]/)
-
-          "#{text[CJK_LETTER] || 'a'}|"
+        # In some fonts, such as Noto Serif CJK, the widths and the kerning of punctuation and digits depend
+        # on the script of the last letter before them, or of the first letter of the text.
+        def measuring_prefix(glyph)
+          letter = glyph[LETTER] if unicode?(glyph)
+          "#{letter.match?(/\p{Latin}/u) ? 'a' : letter}|" if letter
         end
 
         # ImageMagick takes other bytes for Latin-1, or for other characters.
@@ -120,8 +119,9 @@ module Magick
 
         # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
         # part of the last glyph that sticks out, such as an accent. Fonts have no kerning before '|'.
-        def text_width(text)
-          prefix = @prefix if unicode?(text) && text.match?(/\A[^[:alpha:]\p{M}]/u)
+        # Adwaita Sans has kerning between '|' and some letters, so letters get no prefix.
+        def text_width(text, prefix = @prefix)
+          prefix = nil unless unicode?(text) && text.match?(/\A[^[:alpha:]\p{M}]/u)
           measure("#{prefix}#{text}|") - measure("#{prefix}|")
         end
 
@@ -199,16 +199,20 @@ module Magick
         # Glyphs that are drawn one by one lose the kerning that ImageMagick applies to text.
         def kern(rel_coords, text)
           glyphs = split_words(text).flat_map { |word| [' ', *split_glyphs(word)] }.drop(1)
+          prefix = glyphs.lazy.filter_map { |glyph| measuring_prefix(glyph) }.first
           kerned = rel_coords.dup
-          glyphs.each_cons(2).with_index { |(glyph, next_glyph), index| kerned[index] += kerning(glyph, next_glyph) }
+          glyphs.each_cons(2).with_index do |(glyph, next_glyph), index|
+            prefix = measuring_prefix(glyph) || prefix
+            kerned[index] += text_width(glyph, prefix) - text_width(glyph) + kerning(glyph, next_glyph, prefix)
+          end
           kerned
         end
 
-        def kerning(glyph, next_glyph)
+        def kerning(glyph, next_glyph, prefix = @prefix)
           pair = glyph + next_glyph
           return 0 unless unicode?(pair)
 
-          distance = text_width(pair) - text_width(glyph) - text_width(next_glyph)
+          distance = text_width(pair, prefix) - text_width(glyph, prefix) - text_width(next_glyph, prefix)
           distance.abs < MAX_KERNING * font_size ? distance : 0
         end
 

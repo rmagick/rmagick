@@ -247,6 +247,17 @@ describe Magick::RVG, '#text' do
     end
   end
 
+  # Noto Serif CJK has wider digits after Latin letters.
+  it 'measures digits as they are after the letter before them' do
+    text = "1A1\u304211"
+    strategy = strategy(text: text)
+    allow(strategy).to receive(:measure) do |measured|
+      (measured.count("aA\u3042") * 10) + (measured.count('1') * 4) + measured.scan(/[aA][1|]*/).join.count('1')
+    end
+
+    expect(strategy.kern(strategy.text_rel_coords(text).first, text)).to eq([5, 10, 5, 10, 4, 4])
+  end
+
   # Regression: Rotated glyphs were off x by the part below the baseline, and off y by it or by the widest glyph.
   it 'starts horizontal text at x and puts the box of each rotated glyph on y' do
     positions = lambda do |angle|
