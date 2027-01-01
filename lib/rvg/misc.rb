@@ -99,7 +99,8 @@ module Magick
 
         # ImageMagick draws smaller text at 1pt.
         def font_size
-          [@ctx.text_attrs.font_size, 1.0].max
+          size = @ctx.text_attrs.font_size
+          size > 1 ? size : 1.0
         end
 
         # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
