@@ -224,14 +224,18 @@
 
       <h4>Returns</h4>
 
-      <p>A new object that holds a copy of the tspan. You can chain the <a href="rvgstyle.html">styles</a> method to it.</p>
+      <p>
+        A new object that holds a copy of the tspan. You can chain the <a href="#d">d</a>, <a href="#rotate">rotate</a>, and
+        <a href="rvgstyle.html">styles</a> methods to it.
+      </p>
     </div>
 
     <div class="sig">
       <h3 id="tspan">tspan</h3>
 
       <p>
-        <span class="arg">text</span>.tspan(<span class="arg">string</span>, <span class="arg">x</span>=nil, <span class="arg">y</span>=nil) -&gt;
+        <span class="arg">text</span>.tspan(<span class="arg">string</span>, <span class="arg">x</span>=nil, <span class="arg">y</span>=nil) [
+        <span class="arg">{ |tspan| ...}</span> ] -&gt;
         <em>tspan</em>
       </p>
     </div>
@@ -239,7 +243,7 @@
     <div class="desc">
       <h4>Description</h4>
 
-      <p>Calls <a href="rvgtspan.html#new">RVG::Tspan.new</a> to construct a tspan and adds it to the enclosing RVG::Text object.</p>
+      <p>Calls <a href="rvgtspan.html#new">RVG::Tspan.new</a> to construct a tspan and adds it to the enclosing RVG::Text object. Yields the new tspan to a block if one is present.</p>
 
       <p>
         <em
@@ -254,7 +258,7 @@
       <dl>
         <dt>string</dt>
 
-        <dd>A text string.</dd>
+        <dd>A text string. If it is <code>nil</code>, the tspan has no text of its own.</dd>
 
         <dt>x, y</dt>
 

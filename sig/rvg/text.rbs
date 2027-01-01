@@ -29,9 +29,9 @@ module Magick
 
       # Create a new text chunk. Each chunk can have its own initial position and styles.
       # If <tt>x</tt> and <tt>y</tt> are omitted the text starts at the current text
-      # position.
-      def tspan: (interned text, ?magick_real? x, ?magick_real? y) -> Tspan
-               | (interned text, ?magick_real? x, ?magick_real? y) { (self) -> void } -> Tspan
+      # position. Yields the new chunk to a block if one is present.
+      def tspan: (interned? text, ?magick_real? x, ?magick_real? y) -> Tspan
+               | (interned? text, ?magick_real? x, ?magick_real? y) { (Tspan) -> void } -> Tspan
 
       # Add <tt>x</tt> and <tt>y</tt> to the current text position.
       def d: (magick_real x, ?magick_real y) -> self

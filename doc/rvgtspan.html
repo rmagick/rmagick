@@ -180,7 +180,8 @@
       <h3 id="tspan">tspan</h3>
 
       <p>
-        <span class="arg">tspan</span>.tspan(<span class="arg">string</span>, <span class="arg">x</span>=nil, <span class="arg">y</span>=nil) -&gt;
+        <span class="arg">tspan</span>.tspan(<span class="arg">string</span>, <span class="arg">x</span>=nil, <span class="arg">y</span>=nil) [
+        <span class="arg">{ |tspan| ...}</span> ] -&gt;
         <em>tspan</em>
       </p>
     </div>
@@ -190,7 +191,7 @@
 
       <p>
         Calls <a href="#new">RVG::Tspan.new</a> to construct a tspan and adds it to the tspan. Styles defined on the container tspan propagate to the contained
-        tspan.
+        tspan. Yields the new tspan to a block if one is present.
       </p>
 
       <h4>Arguments</h4>
@@ -198,7 +199,7 @@
       <dl>
         <dt>string</dt>
 
-        <dd>A text string.</dd>
+        <dd>A text string. If it is <code>nil</code>, the tspan has no text of its own.</dd>
 
         <dt>x, y</dt>
 
