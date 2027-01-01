@@ -74,11 +74,15 @@ module Magick
           @ctx.shadow.affine = @ctx.text_attrs.affine
         end
 
+        # The ascent and descent are the same for every text in the font.
+        def base_metrics
+          @base_metrics ||= @ctx.shadow.get_type_metrics('aa')
+        end
+
         def glyph_metrics(glyph_orientation, glyph)
           gm = @ctx.shadow.get_type_metrics('a' + glyph + 'a')
-          gm2 = @ctx.shadow.get_type_metrics('aa')
           h = (gm.ascent - gm.descent + 0.5).to_i
-          w = gm.width - gm2.width
+          w = gm.width - base_metrics.width
           if glyph_orientation.zero? || glyph_orientation == 180
             [w, h]
           else
@@ -155,8 +159,7 @@ module Magick
         end
 
         def line_height
-          metrics = @ctx.shadow.get_type_metrics('a')
-          metrics.ascent - metrics.descent
+          base_metrics.ascent - base_metrics.descent
         end
 
         def render_glyph(glyph_orientation, x, y, glyph)
@@ -255,19 +258,20 @@ module Magick
 
           # Align the first glyph such that its center
           # is aligned on x and its top is aligned on y.
+          line_center = (base_metrics.ascent + base_metrics.descent) / 2
 
           case @ctx.text_attrs.glyph_orientation_vertical
           when 0
-            x -= x_rel_coords.max / 2
-            y += y_rel_coords.shift
-            y_rel_coords << 0
+            x -= dx / 2
+            y += base_metrics.ascent
           when 90
-            x -= x_rel_coords.max / 2
+            x -= line_center
           when 180
-            x += x_rel_coords.max / 2
+            x += dx / 2
+            y -= base_metrics.descent
           when 270
-            x += x_rel_coords.max / 2
-            y += y_rel_coords.shift
+            x += line_center
+            y += y_rel_coords.shift - @ctx.text_attrs.letter_spacing
             y_rel_coords << 0 # since we used an element we need to add a dummy
           end
 
@@ -281,7 +285,7 @@ module Magick
             end
             first_word = false
             word.chars.each do |glyph|
-              case @ctx.text_attrs.glyph_orientation_vertical.to_i
+              case @ctx.text_attrs.glyph_orientation_vertical
               when 0, 90, 270
                 x_shift = (dx - x_rel_coords.shift) / 2
               when 180
@@ -674,6 +678,11 @@ module Magick
 
         private
 
+        def closest_right_angle(deg)
+          deg = Magick::RVG.convert_one_to_float(deg)
+          ((deg % 360) / 90).round % 4 * 90
+        end
+
         def init_matrix
           @rx = @ry = 0
           @sx = @sy = 1
@@ -777,14 +786,12 @@ module Magick
         end
 
         def glyph_orientation_horizontal(deg)
-          deg = Magick::RVG.convert_one_to_float(deg)
-          @text_attrs.glyph_orientation_horizontal = (deg % 360) / 90 * 90
+          @text_attrs.glyph_orientation_horizontal = closest_right_angle(deg)
           nil
         end
 
         def glyph_orientation_vertical(deg)
-          deg = Magick::RVG.convert_one_to_float(deg)
-          @text_attrs.glyph_orientation_vertical = (deg % 360) / 90 * 90
+          @text_attrs.glyph_orientation_vertical = closest_right_angle(deg)
           nil
         end
 

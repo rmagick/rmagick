@@ -148,6 +148,46 @@ describe Magick::RVG, '#text' do
     end
   end
 
+  # Regression: The part of the glyphs below the baseline was not counted.
+  it 'centers vertical text on x and starts it at y' do
+    draw = Magick::Draw.new
+    draw.pointsize = 20
+    metrics = draw.get_type_metrics('a')
+    line_height = (metrics.ascent - metrics.descent).round
+    line_center = (metrics.ascent + metrics.descent) / 2
+    i, w = %w[i W].map { |glyph| draw.get_type_metrics("a#{glyph}a").width - draw.get_type_metrics('aa').width }
+
+    [0, 3].product([0, 90, 180, 270]).each do |spacing, angle|
+      rvg = described_class.new(300, 200) do |canvas|
+        canvas.text(100, 100, 'iW').styles(writing_mode: 'tb', glyph_orientation_vertical: angle, font_size: 20, letter_spacing: spacing)
+      end
+      expected = {
+        0 => [-i / 2, metrics.ascent, -w / 2, metrics.ascent + line_height + spacing],
+        90 => [-line_center, 0, -line_center, i + spacing],
+        180 => [i / 2, -metrics.descent, w / 2, -metrics.descent + line_height + spacing],
+        270 => [line_center, i, line_center, i + spacing + w]
+      }[angle]
+
+      actual = text_primitives(rvg).flat_map { |line| line.split[1].split(',').map { |value| Float(value) - 100 } }
+      expect(actual).to match(expected.map { |value| a_value_within(0.01).of(value) })
+    end
+  end
+
+  # Regression: Vertical text raised TypeError.
+  it 'rounds the glyph orientation to the closest multiple of 90' do
+    primitives = lambda do |styles|
+      gc = Magick::RVG::Utility::GraphicContext.new
+      described_class.new(300, 200) { |canvas| canvas.text(100, 100, 'ab').styles(**styles) }.add_outermost_primitives(gc)
+      gc.inspect.lines.grep(/\A(text|rotate) /)
+    end
+
+    [[44, 0], [45, 90], [89.5, 90], [135, 180], [225, 270], [314, 270], [315, 0], [405, 90], [-45, 0]].each do |angle, rounded|
+      expect(primitives.call(glyph_orientation_horizontal: angle)).to eq(primitives.call(glyph_orientation_horizontal: rounded))
+      expect(primitives.call(writing_mode: 'tb', glyph_orientation_vertical: angle))
+        .to eq(primitives.call(writing_mode: 'tb', glyph_orientation_vertical: rounded))
+    end
+  end
+
   it 'splits the text at WORD_SEP' do
     [
       [/ /, 'a b', %w[a b]],

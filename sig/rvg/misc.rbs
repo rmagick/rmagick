@@ -22,15 +22,17 @@ module Magick
     class Utility
       class TextStrategy
         @ctx: GraphicContext
+        @base_metrics: Magick::TypeMetric
 
         def initialize: (GraphicContext context) -> void
-        def glyph_metrics: (Integer | Float glyph_orientation, string glyph) -> [Integer | Float, Integer | Float]
+        def base_metrics: () -> Magick::TypeMetric
+        def glyph_metrics: (Integer glyph_orientation, string glyph) -> [Integer | Float, Integer | Float]
         def split_words: (String text) -> Array[String]
         def text_rel_coords: (String text) -> [Array[Integer | Float], Array[Integer | Float]]
         def anchor_offset: (Integer | Float length) -> (Integer | Float)
         def shift_baseline: () -> real
         def line_height: () -> Float
-        def render_glyph: (Integer | Float glyph_orientation, magick_real x, magick_real y, String glyph) -> void
+        def render_glyph: (Integer glyph_orientation, magick_real x, magick_real y, String glyph) -> void
       end
 
       class LRTextStrategy < TextStrategy
@@ -74,10 +76,10 @@ module Magick
         def baseline_shift=: (interned | real value) -> void
         def text_anchor: () -> Symbol
         def text_anchor=: (Symbol anchor) -> void
-        def glyph_orientation_vertical: () -> (Integer | Float)
-        def glyph_orientation_vertical=: (Integer | Float angle) -> void
-        def glyph_orientation_horizontal: () -> (Integer | Float)
-        def glyph_orientation_horizontal=: (Integer | Float angle) -> void
+        def glyph_orientation_vertical: () -> Integer
+        def glyph_orientation_vertical=: (Integer angle) -> void
+        def glyph_orientation_horizontal: () -> Integer
+        def glyph_orientation_horizontal=: (Integer angle) -> void
         def letter_spacing: () -> (Integer | Float)
         def letter_spacing=: (Integer | Float value) -> void
         def non_default?: () -> bool
@@ -168,6 +170,7 @@ module Magick
 
         private
 
+        def closest_right_angle: (magick_real deg) -> Integer
         def init_matrix: () -> void
         def concat_matrix: () -> void
 
