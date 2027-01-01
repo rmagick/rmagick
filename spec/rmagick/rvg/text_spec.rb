@@ -236,11 +236,14 @@ describe Magick::RVG, '#text' do
   end
 
   it 'measures punctuation as in text that has letters' do
-    [["\u00b5 don\u2019t", 5], ["1\u20192", 10]].each do |text, width|
+    [['1.2', ''], ["\u00b5 1.2m", 'a|'], ["A\u3042 1.2", "\u3042|"]].each do |text, prefix|
       strategy = strategy(text: text)
-      allow(strategy).to receive(:measure) { |measured| measured.length * (measured.include?('a') ? 5 : 10) }
+      allow(strategy).to receive(:measure).and_return(1)
+      strategy.text_width('.')
+      strategy.text_width('A')
 
-      expect(strategy.text_width("\u2019")).to eq(width)
+      expect(strategy).to have_received(:measure).with("#{prefix}.|")
+      expect(strategy).to have_received(:measure).with('A|')
     end
   end
 

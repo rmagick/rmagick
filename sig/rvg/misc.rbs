@@ -24,10 +24,11 @@ module Magick
         MEASURING_SIZE: Integer
         ROUNDED_WIDTHS: bool
         MAX_KERNING: Float
+        CJK_LETTER: Regexp
 
         @ctx: GraphicContext
         @base_metrics: Magick::TypeMetric
-        @context: String
+        @prefix: String
         @widths: Hash[String, Float]
         @measuring_draw: [Magick::Draw?, Integer | Float]
 
@@ -37,6 +38,7 @@ module Magick
         def font_size: () -> Float
         def text_width: (String text) -> Float
         def measure: (String text) -> Float
+        def measuring_prefix: (String text) -> String
         def unicode?: (String text) -> bool
         def measuring_draw: () -> [Magick::Draw?, Integer | Float]
         def split_words: (String text) -> Array[String]

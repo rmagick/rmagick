@@ -75,13 +75,21 @@ module Magick
         ROUNDED_WIDTHS = Magick::IMAGEMAGICK_VERSION.to_i >= 7
         # A larger difference in ems is not kerning. The glyphs have other shapes side by side, as in Burmese.
         MAX_KERNING = 0.35
-        private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING
+        CJK_LETTER = /[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u
+        private_constant :MEASURING_SIZE, :ROUNDED_WIDTHS, :MAX_KERNING, :CJK_LETTER
 
         def initialize(context, text = '')
           @ctx = context
           @ctx.shadow.affine = @ctx.text_attrs.affine
-          # Noto Sans CJK has other widths and kerning for punctuation and digits if the text has no letter.
-          @context = text.scrub.match?(/[[:alpha:]]/) ? 'a|' : ''
+          @prefix = measuring_prefix(text.scrub)
+        end
+
+        # The widths and the kerning of punctuation and digits depend on the letters before them in
+        # some fonts, such as Noto Serif CJK.
+        def measuring_prefix(text)
+          return '' unless unicode?(text) && text.match?(/[[:alpha:]]/)
+
+          "#{text[CJK_LETTER] || 'a'}|"
         end
 
         # ImageMagick takes other bytes for Latin-1, or for other characters.
@@ -111,10 +119,10 @@ module Magick
         end
 
         # How far the text that follows would start. This is not the width that ImageMagick gives, which has the
-        # part of the last glyph that sticks out, such as an accent. Fonts have no kerning for '|'.
+        # part of the last glyph that sticks out, such as an accent. Fonts have no kerning before '|'.
         def text_width(text)
-          context = @context if unicode?(text) && !text.match?(/\A\p{M}/u)
-          measure("#{context}#{text}|") - measure("#{context}|")
+          prefix = @prefix if unicode?(text) && text.match?(/\A[^[:alpha:]\p{M}]/u)
+          measure("#{prefix}#{text}|") - measure("#{prefix}|")
         end
 
         def measure(text)
