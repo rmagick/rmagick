@@ -6,6 +6,10 @@ module Magick
     # Thanks to Robert Klemme.
     module Duplicatable
       include _Duplicatable
+
+      private
+
+      def instance_variables_to_copy: () -> Array[Symbol]
     end
 
     # Convert an array of method arguments to Float objects. If any

@@ -32,6 +32,14 @@ module Magick
 
     private
 
+    # #use draws neither the canvas nor the background image. A copy of the canvas would only
+    # take memory, and a destroyed image cannot be copied.
+    def instance_variables_to_copy
+      not_copied = [:@canvas]
+      not_copied << :@background_image if @background_image&.destroyed?
+      super - not_copied
+    end
+
     # background_fill defaults to 'none'. If background_fill has been set to something
     # else, combine it with the background_fill_opacity.
     def bgfill

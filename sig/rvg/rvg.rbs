@@ -54,6 +54,7 @@ module Magick
 
     private
 
+    def instance_variables_to_copy: () -> Array[Symbol]
     def bgfill: () -> Magick::Pixel
     def new_canvas: () -> Magick::Image
 

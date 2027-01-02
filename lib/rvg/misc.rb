@@ -7,6 +7,7 @@ module Magick
   class RVG
     # This is a standard deep_copy method that is used in most classes.
     # Thanks to Robert Klemme.
+    # The copy is not frozen, because #use and #tref change it.
     module Duplicatable
       def deep_copy(h = {})
         # Prevent recursion. If we reach the
@@ -14,8 +15,7 @@ module Magick
         copy = h[__id__]
         unless copy
           h[__id__] = copy = self.class.allocate
-          ivars = instance_variables
-          ivars.each do |ivar|
+          instance_variables_to_copy.each do |ivar|
             ivalue = instance_variable_get(ivar)
             cvalue = if ivalue.is_a?(NilClass) || ivalue.is_a?(Symbol) || ivalue.is_a?(Float) || ivalue.is_a?(Integer) || ivalue.is_a?(FalseClass) || ivalue.is_a?(TrueClass)
                        ivalue
@@ -28,9 +28,14 @@ module Magick
                      end
             copy.instance_variable_set(ivar, cvalue)
           end
-          copy.freeze if frozen?
         end
         copy
+      end
+
+      private
+
+      def instance_variables_to_copy
+        instance_variables
       end
     end # module Duplicatable
 
