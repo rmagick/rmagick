@@ -96,8 +96,8 @@ RSpec.describe Magick::Image, "#add_compose_mask" do
   end
 
   # ImageMagick 7 blends a masked pixel of an opaque image wrongly.
-  def expect_white_changed_and_black_kept(mask)
-    image = described_class.new(2, 1) { |options| options.background_color = 'none' }
+  def expect_white_changed_and_black_kept(mask, background: 'none')
+    image = described_class.new(2, 1) { |options| options.background_color = background }
     source = described_class.new(2, 1) { |options| options.background_color = '#123456' }
     unmasked = image.composite(source, 0, 0, Magick::OverCompositeOp)
     image.add_compose_mask(mask)
@@ -112,6 +112,13 @@ RSpec.describe Magick::Image, "#add_compose_mask" do
     mask.pixel_color(1, 0, 'black')
 
     expect_white_changed_and_black_kept(mask)
+  end
+
+  it 'treats the values of the mask outside the range as white and black', if: Gem::Version.new(Magick::IMAGEMAGICK_VERSION) >= Gem::Version.new('7.0.0') do
+    mask = described_class.new(2, 1)
+    mask.import_pixels(0, 0, 2, 1, 'RGB', ([1.5] * 3) + ([-0.5] * 3), Magick::DoublePixel)
+
+    expect_white_changed_and_black_kept(mask, background: 'rgba(200,200,200,0.5)')
   end
 
   it 'ignores the masks of the mask image' do

@@ -5797,6 +5797,55 @@ check_frozen_image(VALUE self)
 
 
 /**
+ * Set or remove a mask of the image, like SetImageMask, but keep the values of
+ * the mask within 0 to QuantumRange.
+ *
+ * No Ruby usage (internal function)
+ *
+ * Notes:
+ *   - With HDRI, a mask value outside the range, as a resize can leave, would
+ *     blend the image past its own colors. The clamp comes after SetImageMask,
+ *     as clamping the channels of the mask would change its intensity.
+ *
+ * @param image the image
+ * @param type WritePixelMask or CompositePixelMask
+ * @param mask the mask, or NULL to remove the mask
+ * @param exception the exception
+ * @return MagickTrue if successful
+ */
+static MagickBooleanType
+set_clamped_mask(Image *image, const PixelMask type, const Image *mask, ExceptionInfo *exception)
+{
+    MagickBooleanType okay = SetImageMask(image, type, mask, exception);
+
+#if defined(MAGICKCORE_HDRI_SUPPORT)
+    if (okay && mask)
+    {
+        Image *values = GetImageMask(image, type, exception);
+        if (!values)
+        {
+            return MagickFalse;
+        }
+        okay = ClampImage(values, exception);
+        if (okay)
+        {
+            values->intensity = AveragePixelIntensityMethod;
+            // SetImageMask of 7.1.2-22 does not reset this, and would blend
+            // the pixels of the image with the mask it has now.
+            image->mask_trait = UndefinedPixelTrait;
+            okay = SetImageMask(image, type, values, exception);
+        }
+        DestroyImage(values);
+    }
+#endif
+
+    return okay;
+}
+
+DEFINE_GVL_STUB4(set_clamped_mask, Image *, const PixelMask, const Image *, ExceptionInfo *);
+
+
+/**
  * Set or remove a mask of the image on a copy, and replace the image with the
  * copy when that succeeds. A failed SetImageMask can leave the image it
  * changes with a pixel cache too small for its channels or without its mask.
@@ -5871,7 +5920,7 @@ set_pixel_mask(VALUE self, PixelMask type, VALUE mask, const Image *mask_image, 
     }
     else
     {
-        DECLARE_GVL_CALL(mask_call, SetImageMask, new_image, type, mask_image, exception);
+        DECLARE_GVL_CALL(mask_call, set_clamped_mask, new_image, type, mask_image, exception);
         mask_call.update(self).destroy(new_image).destroy(temp).release(exception);
         if (mask != Qnil)
         {
@@ -11186,13 +11235,6 @@ set_image_mask(VALUE self, VALUE mask)
             negate_call.update(self).read(mask).destroy(clip_mask).release(exception).run<void>();
             rm_check_exception(exception, clip_mask, DestroyOnError);
             clip_mask->intensity = AveragePixelIntensityMethod;
-#if defined(MAGICKCORE_HDRI_SUPPORT)
-            // With HDRI, an alpha outside the range, as a resize can leave,
-            // would blend the image past its own colors.
-            DECLARE_GVL_CALL(clamp_call, ClampImage, clip_mask, exception);
-            clamp_call.update(self).read(mask).destroy(clip_mask).release(exception).run<void>();
-            rm_check_exception(exception, clip_mask, DestroyOnError);
-#endif
         }
     }
     DestroyExceptionInfo(exception);
