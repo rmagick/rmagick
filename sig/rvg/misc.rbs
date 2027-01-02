@@ -165,9 +165,13 @@ module Magick
 
       class ClippedDraw < Magick::Draw
         @primitives: Array[ClipPathRestorer::primitive]
+        @appended: Array[ClippedDraw]
+
+        attr_reader primitives: Array[ClipPathRestorer::primitive]
 
         def initialize: () -> void
         def primitive: (string primitive) -> self
+        def append: (ClippedDraw draw) -> void
         def forget_clip_path: () -> void
         def draw: (Magick::Image image) -> self
       end
@@ -181,7 +185,8 @@ module Magick
         @gc: ClippedDraw
         @shadow: Array[Magick::Draw]
         @text_attrs: TextAttributes
-        @pattern_count: Integer
+        @name_count: Integer
+        @definition_names: Hash[[Integer, Array[ClipPathRestorer::primitive]], String]
         @ry: Integer | Float
         @sy: Integer | Float
         @ty: Integer | Float
@@ -219,7 +224,9 @@ module Magick
         def pattern: (interned name, magick_real x, magick_real y, magick_real width, magick_real height) { () -> void } -> nil
                    | ...
         def forget_clip_path: () -> void
-        def new_pattern_name: () -> String
+        def new_name: (ClipPath | Pattern object) -> String
+        def definition_name: (ClipPath object, ClippedDraw definition) -> String
+        def record: () { () -> void } -> ClippedDraw
         def zoom_limits: () -> [Float, Float]
         def push: () -> nil
         def pop: () -> nil

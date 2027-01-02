@@ -692,15 +692,24 @@ module Magick
       end # class ClipPathRestorer
 
       class ClippedDraw < Magick::Draw
+        attr_reader :primitives
+
         def initialize
           super
           @primitives = []
+          @appended = []
         end
 
         def primitive(primitive)
           super
           @primitives << primitive
           self
+        end
+
+        def append(draw)
+          # The draw owns the images that its primitives refer to.
+          @appended << draw
+          draw.primitives.each { |item| item == :forget_clip_path ? forget_clip_path : primitive(item) }
         end
 
         # Call this if the current clipping path does not cut anything off.
@@ -816,7 +825,8 @@ module Magick
           @shadow = []
           @shadow << Magick::Draw.new
           @text_attrs = TextAttributes.new
-          @pattern_count = 0
+          @name_count = 0
+          @definition_names = {}
           init_matrix
         end
 
@@ -911,10 +921,27 @@ module Magick
           nil
         end
 
-        # Every use of a pattern needs its own name, because its text uses the style of the element.
-        def new_pattern_name
-          @pattern_count += 1
-          "pattern#{@pattern_count}"
+        # ImageMagick uses the last definition of a name for all elements.
+        def new_name(object)
+          @name_count += 1
+          "rvg#{object.__id__}-#{@name_count}"
+        end
+
+        # An object can have several definitions, because its text uses the style of the element.
+        def definition_name(object, definition)
+          # The name of an image is different each time RVG::Image draws it.
+          items = definition.primitives.reject { |item| item.start_with?('image ') }
+          @definition_names[[object.__id__, items]] ||= new_name(object)
+        end
+
+        # Returns what the block draws as a separate ClippedDraw.
+        def record
+          gc = @gc
+          @gc = ClippedDraw.new
+          yield
+          @gc
+        ensure
+          @gc = gc
         end
 
         # ImageMagick draws the content of a pattern without the transformations around it.

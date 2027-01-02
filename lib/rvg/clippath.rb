@@ -33,11 +33,14 @@ module Magick
 
       # @private
       def add_primitives(gc, _style)
-        name = __id__.to_s
-        gc.define_clip_path(name) do
+        definition = gc.record do
           gc.clip_units(@clip_path_units)
           @content.each { |element| element.add_primitives(gc) }
         end
+        # ImageMagick does not draw the path again for a shape if its group uses the same name, but each
+        # element has its own bounding box.
+        name = @clip_path_units == 'objectBoundingBox' ? gc.new_name(self) : gc.definition_name(self, definition)
+        gc.define_clip_path(name) { gc.append(definition) }
         gc.clip_path(name)
       end
     end # class ClipPath
