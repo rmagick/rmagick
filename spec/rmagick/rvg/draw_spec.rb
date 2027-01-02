@@ -17,6 +17,32 @@ describe Magick::RVG, '#draw' do
     expect(pixel.alpha).to be_within(1).of(Magick::QuantumRange / 2)
   end
 
+  # Regression: The opacity replaced the alpha, so 'none' gave a black background.
+  it 'multiplies the alpha of the background_fill by the background_fill_opacity' do
+    {
+      ['none', 1.0] => 0.0,
+      ['#ff000080', 1.0] => 0.5,
+      ['#ff000080', 0.5] => 0.25,
+      ['rgba(255,0,0,100%)', 0.5] => 0.5
+    }.each do |(color, opacity), alpha|
+      rvg = described_class.new(4, 4)
+      rvg.background_fill = color
+      rvg.background_fill_opacity = opacity
+
+      expect(rvg.draw.pixel_color(0, 0).alpha).to be_within(Magick::QuantumRange / 100).of(alpha * Magick::QuantumRange)
+    end
+  end
+
+  # Regression: #draw set the alpha of this Pixel.
+  it 'does not change the Pixel given to background_fill=' do
+    pixel = Magick::Pixel.from_color('red')
+    rvg = described_class.new(4, 4)
+    rvg.background_fill = pixel
+    rvg.background_fill_opacity = 0.5
+
+    expect { rvg.draw }.not_to change(pixel, :alpha)
+  end
+
   it 'draws text relative to a background image that has a page offset' do
     plain = Magick::Image.new(60, 40)
     cropped = Magick::Image.new(200, 200).crop(20, 10, 60, 40)
