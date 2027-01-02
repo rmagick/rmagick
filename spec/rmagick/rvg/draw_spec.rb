@@ -60,6 +60,35 @@ describe Magick::RVG, '#draw' do
     expect([from_cropped.page, cropped.page]).to all(eq(Magick::Rectangle.new(200, 200, 20, 10)))
   end
 
+  # Regression: The transparent parts of a tiled background image were black.
+  it 'shows background_fill through the transparent parts of a tiled background image' do
+    red_and_transparent = Magick::Image.constitute(2, 1, 'RGBA', [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0])
+    [[nil, 'none'], %w[yellow yellow]].each do |fill, expected|
+      rvg = described_class.new(40, 20)
+      rvg.background_image = red_and_transparent
+      rvg.background_position = :tiled
+      rvg.background_fill = fill if fill
+      canvas = rvg.draw
+
+      expect(canvas.pixel_color(20, 10)).to eq(Magick::Pixel.from_color('red'))
+      expect(canvas.pixel_color(21, 10)).to eq(Magick::Pixel.from_color(expected))
+    end
+  end
+
+  # Regression: The values of the other colorspace were used as red, green and blue.
+  it 'keeps the color of a background image in another colorspace with :fit' do
+    [Magick::CMYKColorspace, Magick::LabColorspace, Magick::RGBColorspace].each do |colorspace|
+      background = Magick::Image.new(10, 10) { |options| options.background_color = 'navy' }
+      background.colorspace = colorspace
+      rvg = described_class.new(40, 20)
+      rvg.background_image = background
+      rvg.background_position = :fit
+
+      color = rvg.draw.pixel_color(20, 10).to_color(Magick::AllCompliance, false, 8, true)
+      expect([colorspace, color]).to eq([colorspace, '#000080'])
+    end
+  end
+
   # Regression: Drawing an RVG without a viewbox set the viewbox to the size of the RVG.
   it 'does not change how the RVG is drawn by #use with another size' do
     sizes = [[20, 10], [80, 90]]
