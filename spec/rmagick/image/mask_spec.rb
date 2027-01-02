@@ -205,6 +205,21 @@ RSpec.describe Magick::Image, '#mask' do
     expect(values).to all(be_between(0, Magick::QuantumRange))
   end
 
+  it 'keeps the values of an enlarged mask without alpha within the range' do
+    mask = described_class.new(2, 1)
+    mask.pixel_color(0, 0, 'black')
+    image = described_class.new(4, 1)
+
+    values = [mask, mask.resize(4, 1)].map do |source|
+      image.mask(source)
+      (0..3).map { |x| image.mask.pixel_color(x, 0).red }
+    end
+
+    expect(values.flatten).to all(be_between(0, Magick::QuantumRange))
+    expect(values.map(&:first)).to eq([0, 0])
+    expect(values.map(&:last)).to eq([Magick::QuantumRange] * 2)
+  end
+
   it 'resizes a mask that has a mask of its own as one without it' do
     mask = described_class.new(2, 1)
     mask.pixel_color(0, 0, 'black')
