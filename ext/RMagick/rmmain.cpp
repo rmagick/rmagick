@@ -417,6 +417,7 @@ Init_RMagick2(void)
     rm_ID_height           = rb_intern("height");
     rm_ID_initialize_copy  = rb_intern("initialize_copy");
     rm_ID_notify_observers = rb_intern("notify_observers");
+    rm_ID_observer_peers   = rb_intern("@observer_peers");
     rm_ID_new              = rb_intern("new");
     rm_ID_push             = rb_intern("push");
     rm_ID_values           = rb_intern("values");

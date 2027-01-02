@@ -823,12 +823,22 @@ VALUE
 Pixel_init_copy(VALUE self, VALUE orig)
 {
     Pixel *copy, *original;
+    VALUE observer_peers;
 
     rb_check_frozen(self);
     TypedData_Get_Struct(orig, Pixel, &rm_pixel_data_type, original);
     TypedData_Get_Struct(self, Pixel, &rm_pixel_data_type, copy);
 
     *copy = *original;
+
+    // dup and clone share the observers with the original, so an Image::View would take the copy for
+    // its own pixel. Observable#delete_observers would remove them from the original too.
+    observer_peers = rb_attr_get(orig, rm_ID_observer_peers);
+    if (self != orig && !NIL_P(observer_peers) && rb_attr_get(self, rm_ID_observer_peers) == observer_peers)
+    {
+        // TruffleRuby does not have rb_obj_remove_instance_variable.
+        rb_funcall(self, rb_intern("remove_instance_variable"), 1, ID2SYM(rm_ID_observer_peers));
+    }
 
     return self;
 }
