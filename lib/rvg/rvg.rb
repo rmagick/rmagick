@@ -51,38 +51,52 @@ module Magick
       color
     end
 
-    def new_canvas
-      if @background_pattern
-        canvas = Magick::Image.new(@width, @height, @background_pattern)
-      elsif @background_image
-        canvas = if @width != @background_image.columns || @height != @background_image.rows
-                   case @background_position
-                   when :scaled
-                     @background_image.resize(@width, @height)
-                   when :tiled
-                     Magick::Image.new(@width, @height, Magick::TextureFill.new(@background_image))
-                   when :fit
-                     width = @width
-                     height = @height
-                     bgcolor = bgfill
-                     @background_image.change_geometry(Magick::Geometry.new(width, height)) do |new_cols, new_rows|
-                       bg_image = @background_image.resize(new_cols, new_rows)
-                       if bg_image.columns != width || bg_image.rows != height
-                         bg = Magick::Image.new(width, height) { |options| options.background_color = bgcolor }
-                         bg_image = bg.composite!(bg_image, Magick::CenterGravity, Magick::OverCompositeOp)
-                       end
-                       bg_image
-                     end
-                   else
-                     @background_image.copy
-                   end
-                 else
-                   @background_image.copy
-                 end
-      else
-        bgcolor = bgfill
-        canvas = Magick::Image.new(Integer(@width), Integer(@height)) { |options| options.background_color = bgcolor }
+    def filled_canvas
+      bgcolor = bgfill
+      Magick::Image.new(Integer(@width), Integer(@height)) { |options| options.background_color = bgcolor }
+    end
+
+    def tiled_background_image
+      texture = Magick::TextureFill.new(@background_image)
+      return Magick::Image.new(@width, @height, texture) unless @background_image.alpha?
+
+      canvas = filled_canvas
+      texture.fill(canvas)
+      # Image#rotate and others fill the corners with this color. Keep the default of Image.new.
+      canvas.background_color = 'white'
+      canvas
+    end
+
+    def fitted_background_image
+      fitted = @background_image.resize_to_fit(@width, @height)
+      return fitted if fitted.columns == @width && fitted.rows == @height
+
+      # composite! does not convert the colorspace.
+      fitted.colorspace = Magick::SRGBColorspace
+      filled_canvas.composite!(fitted, Magick::CenterGravity, Magick::OverCompositeOp)
+    end
+
+    def positioned_background_image
+      return @background_image.copy if @width == @background_image.columns && @height == @background_image.rows
+
+      case @background_position
+      when :tiled
+        tiled_background_image
+      when :fit
+        fitted_background_image
+      else # :scaled
+        @background_image.resize(@width, @height)
       end
+    end
+
+    def new_canvas
+      canvas = if @background_pattern
+                 Magick::Image.new(@width, @height, @background_pattern)
+               elsif @background_image
+                 positioned_background_image
+               else
+                 filled_canvas
+               end
       canvas[:desc] = @desc if @desc
       canvas[:title] = @title if @title
       canvas[:metadata] = @metadata if @metadata
@@ -139,7 +153,8 @@ module Magick
 
     # How to position the background image on the canvas. One of the following symbols:
     # [:scaled] Scale the image to the canvas width and height.
-    # [:tiled]  Tile the image across the canvas.
+    # [:tiled]  Tile the image across the canvas. The background color shows through
+    #        the transparent parts of the image.
     # [:fit] Scale the image to fit within the canvas while retaining the
     #        image proportions. Center the image on the canvas. Color any part of
     #        the canvas not covered by the image with the background color.

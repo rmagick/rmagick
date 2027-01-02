@@ -56,6 +56,10 @@ module Magick
 
     def instance_variables_to_copy: () -> Array[Symbol]
     def bgfill: () -> Magick::Pixel
+    def filled_canvas: () -> Magick::Image
+    def tiled_background_image: () -> Magick::Image
+    def fitted_background_image: () -> Magick::Image
+    def positioned_background_image: () -> Magick::Image
     def new_canvas: () -> Magick::Image
 
     public
@@ -70,7 +74,8 @@ module Magick
 
     # How to position the background image on the canvas. One of the following symbols:
     # [:scaled] Scale the image to the canvas width and height.
-    # [:tiled]  Tile the image across the canvas.
+    # [:tiled]  Tile the image across the canvas. The background color shows through
+    #        the transparent parts of the image.
     # [:fit] Scale the image to fit within the canvas while retaining the
     #        image proportions. Center the image on the canvas. Color any part of
     #        the canvas not covered by the image with the background color.
