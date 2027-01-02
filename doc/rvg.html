@@ -231,8 +231,9 @@
 
       <p>
         Specify the opacity of the background fill color when the
-        <a href="#RVG_background_fill">background fill</a> is not the default. The value is a number between 0.0 (fully transparent) and 1.0 (fully opaque). The
-        default is 1.0. The attribute is ignored unless <code>background_fill</code> is specified. This attribute has no effect on nested RVG objects.
+        <a href="#RVG_background_fill">background fill</a> is not the default. The value is a number between 0.0 (fully transparent) and 1.0 (as
+        opaque as the color itself). It multiplies the alpha of the color. The default is 1.0. The attribute is ignored unless
+        <code>background_fill</code> is specified. This attribute has no effect on nested RVG objects.
       </p>
 
       <h4>Example</h4>
@@ -362,12 +363,12 @@ canvas.background_position = :scaled
 
       <p>
         After the <a href="#RVG_draw">draw</a> method has been used, returns the rendered image. This is the same image that
-        <a href="#RVG_draw">draw</a> returns.
+        <a href="#RVG_draw">draw</a> returns. Before that, returns <code>nil</code>.
       </p>
 
       <h4>Returns</h4>
 
-      <p>An image</p>
+      <p>An image or <code>nil</code></p>
     </div>
 
     <div class="sig">

@@ -8,7 +8,7 @@ module Magick
     @width: untyped
     @height: untyped
     @content: Content
-    @canvas: Magick::Image
+    @canvas: Magick::Image?
     @desc: untyped
     @title: untyped
     @metadata: untyped
@@ -28,19 +28,19 @@ module Magick
     end
 
     # The background image specified by background_image=
-    attr_reader background_image: Magick::Image
+    attr_reader background_image: Magick::Image?
 
     # The background image layout specified by background_position=
     attr_reader background_position: Symbol
 
     # The background fill color specified by background_fill=
-    attr_reader background_fill: Magick::Pixel
+    attr_reader background_fill: Magick::Pixel?
 
     # The background fill color opacity specified by background_fill_opacity=
     attr_reader background_fill_opacity: Float
 
     # The image after drawing has completed
-    attr_reader canvas: Magick::Image
+    attr_reader canvas: Magick::Image?
 
     # For embedded RVG objects, the x-axis coordinate of the upper-left corner
     attr_reader x: Float
@@ -81,7 +81,8 @@ module Magick
     def background_fill=: (magick_color color) -> void
 
     # Opacity of the background fill color, a number between 0.0 (transparent) and
-    # 1.0 (opaque). The default is 1.0 when the background_fill= attribute has been set.
+    # 1.0 (as opaque as the color itself). It multiplies the alpha of the color.
+    # The default is 1.0 when the background_fill= attribute has been set.
     def background_fill_opacity=: (magick_real opacity) -> void
 
     # Draw a +width+ x +height+ image. The image is specified by calling

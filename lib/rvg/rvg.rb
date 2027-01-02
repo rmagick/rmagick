@@ -43,12 +43,11 @@ module Magick
     # background_fill defaults to 'none'. If background_fill has been set to something
     # else, combine it with the background_fill_opacity.
     def bgfill
-      if @background_fill.nil?
-        color = Magick::Pixel.from_color('none')
-      else
-        color = @background_fill
-        color.alpha = @background_fill_opacity * Magick::OpaqueAlpha
-      end
+      color = @background_fill&.dup
+      return Magick::Pixel.from_color('none') unless color
+
+      # With HDRI, ImageMagick 7 gives 'rgba(255,0,0,100%)' 255 times the largest alpha.
+      color.alpha = color.alpha.clamp(0, Magick::QuantumRange) * @background_fill_opacity
       color
     end
 
@@ -172,7 +171,8 @@ module Magick
     end
 
     # Opacity of the background fill color, a number between 0.0 (transparent) and
-    # 1.0 (opaque). The default is 1.0 when the background_fill= attribute has been set.
+    # 1.0 (as opaque as the color itself). It multiplies the alpha of the color.
+    # The default is 1.0 when the background_fill= attribute has been set.
     def background_fill_opacity=(opacity)
       warn 'background_fill_opacity= has no effect in nested RVG objects' if @nested
       begin
@@ -216,21 +216,21 @@ module Magick
     def draw
       raise StandardError, 'draw not permitted in nested RVG objects' if @nested
 
-      @canvas ||= new_canvas # allow drawing over existing canvas
+      canvas = @canvas ||= new_canvas # allow drawing over existing canvas
       gc = Utility::GraphicContext.new
       add_outermost_primitives(gc, whole_canvas: @transforms.empty?)
       pp(self) if ENV['debug_rvg']
       print_gc(gc) if ENV['debug_prim']
 
-      page = @canvas.page
+      page = canvas.page
       begin
         # Text is placed relative to the page, but shapes are not.
-        @canvas.page = Magick::Rectangle.new(0, 0, 0, 0)
-        gc.draw(@canvas)
+        canvas.page = Magick::Rectangle.new(0, 0, 0, 0)
+        gc.draw(canvas)
       ensure
-        @canvas.page = page
+        canvas.page = page
       end
-      @canvas
+      canvas
     end
 
     # Accept #use arguments. Use (x,y) to generate an additional translate.
