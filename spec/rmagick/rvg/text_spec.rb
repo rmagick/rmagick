@@ -371,6 +371,13 @@ describe Magick::RVG, '#text' do
     expect(yielded).to match([equal(one), equal(two)])
   end
 
+  it 'refers to a frozen Tspan with tref' do
+    tspan = Magick::RVG::Tspan.new('abc').freeze
+    rvg = described_class.new(60, 30) { |canvas| canvas.text(5, 20) { |text| text.tref(tspan) } }
+
+    expect(text_primitives(rvg)).to eq(["text 5,20 'abc'\n"])
+  end
+
   it 'rotates the text about the position that d gives' do
     [
       ->(canvas) { canvas.text(10, 30, 'one').d(20, 5).rotate(90) },
