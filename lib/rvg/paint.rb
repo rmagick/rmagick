@@ -40,13 +40,13 @@ module Magick
 
       # @private
       def add_primitives(gc, style)
-        name = gc.new_pattern_name
+        name = gc.new_name(self)
         gc.pattern(name, @x, @y, @width, @height) do
           add_viewbox_primitives(@width, @height, gc)
           gc.forget_clip_path
           @content.each { |element| element.add_primitives(gc) }
         end
-        gc.__send__(style, name)
+        gc.public_send(style, name)
       end
     end # class Pattern
   end # class RVG

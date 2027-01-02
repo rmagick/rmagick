@@ -17,7 +17,7 @@ module Magick
         gc.push
         add_transform_primitives(gc)
         add_style_primitives(gc)
-        gc.__send__(@primitive, *@args)
+        gc.public_send(@primitive, *@args)
         gc.pop
       end
     end # class Shape

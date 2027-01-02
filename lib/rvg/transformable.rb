@@ -29,7 +29,7 @@ module Magick
 
       # Apply transforms in the same order they were specified!
       def add_transform_primitives(gc)
-        @transforms.each { |transform| gc.__send__(transform[0], *transform[1]) }
+        @transforms.each { |transform| gc.public_send(transform[0], *transform[1]) }
       end
 
       def initialize(*_args)

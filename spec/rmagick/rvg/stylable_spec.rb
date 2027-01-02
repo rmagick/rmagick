@@ -31,4 +31,19 @@ describe Magick::RVG::Stylable do
       end
     end
   end
+
+  it 'draws a shape and its style when the script defines methods with the same names' do
+    names = %i[fill rectangle]
+    names.each { |name| Object.__send__(:private, Object.define_method(name) { |*| nil }) }
+
+    pattern = Magick::RVG::Pattern.new(10, 10) { |content| content.rect(10, 10).styles(fill: 'blue') }
+    image = Magick::RVG.new(100, 50) do |canvas|
+      canvas.rect(30, 30, 10, 10).styles(fill: 'blue')
+      canvas.rect(30, 30, 60, 10).styles(fill: pattern)
+    end.draw
+
+    expect([20, 70].map { |x| image.pixel_color(x, 20) }).to all(eq(Magick::Pixel.from_color('blue')))
+  ensure
+    names.each { |name| Object.remove_method(name) }
+  end
 end

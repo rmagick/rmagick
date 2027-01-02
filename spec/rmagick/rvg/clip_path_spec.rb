@@ -148,6 +148,44 @@ RSpec.describe Magick::RVG::ClipPath do
     end
   end
 
+  it 'draws a shape in a group when both use the same clipping path of a bounding box' do
+    path = described_class.new('objectBoundingBox') { |clip| clip.rect(0.5, 0.5) }
+
+    image = draw do |canvas|
+      canvas.g.styles(clip_path: path) { |group| group.rect(40, 40).styles(fill: 'blue', clip_path: path) }
+    end
+
+    expect(blue_area(image)).to eq([[0, 20], [0, 20]])
+  end
+
+  it 'draws the same image with one clipping path and with two equal ones in groups that have other font sizes' do
+    paths = Array.new(3) { described_class.new { |clip| clip.text(0, 40, 'II').tspan('II') } }
+
+    images = [paths.values_at(0, 0), paths.values_at(1, 2)].map do |first, second|
+      draw do |canvas|
+        canvas.g.styles(font_size: 40) { |group| group.rect(100, 50).styles(fill: 'blue', clip_path: first) }
+        canvas.g.translate(0, 50).styles(font_size: 20) do |group|
+          group.rect(100, 50).styles(fill: 'blue', clip_path: second)
+        end
+      end
+    end
+
+    expect(images[0].export_pixels).to eq(images[1].export_pixels)
+    expect(images[0].crop(0, 0, 100, 50).number_colors).to be > 1
+    expect(images[0].crop(0, 50, 100, 50).number_colors).to be > 1
+  end
+
+  it 'draws a pattern in a shape that uses the same clipping path as its group' do
+    path = clip_path(30, 30, 5, 5)
+    pattern = Magick::RVG::Pattern.new(40, 40) { |content| content.rect(6, 6, 8, 20).styles(fill: 'blue') }
+
+    image = draw do |canvas|
+      canvas.g.styles(clip_path: path) { |group| group.rect(40, 40).styles(fill: pattern, clip_path: path) }
+    end
+
+    expect(blue_area(image)).to eq([[8, 14], [20, 26]])
+  end
+
   # ImageMagick limits how many clipping paths it draws.
   it 'does not draw the viewport of the canvas again' do
     image = draw do |canvas|

@@ -63,7 +63,7 @@ module Magick
           if value.respond_to? :add_primitives
             value.add_primitives(gc, style)
           else
-            gc.__send__(style, *value)
+            gc.public_send(style, *value)
           end
         end
       end
