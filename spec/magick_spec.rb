@@ -376,7 +376,7 @@ RSpec.describe Magick do
     end
 
     it 'finishes a GC in progress when ImageMagick allocates a lot' do
-      image = Magick::Image.new(2000, 1500)
+      image = Magick::Image.new(2400, 1600)
       objects = Array.new(200_000) { Object.new }
 
       state = :none
@@ -387,8 +387,13 @@ RSpec.describe Magick do
       end
       expect(state).not_to eq(:none)
 
-      10.times { image.resize(1000, 750) }
-      expect(GC.latest_gc_info(:state)).to eq(:none)
+      # A resize can start another GC after it finished one. The next resize finishes that GC, since
+      # each resize of this size allocates more than gc_check_interval (16MB), even without HDRI.
+      states = Array.new(10) do
+        image.resize(1200, 800)
+        GC.latest_gc_info(:state)
+      end
+      expect(states.each_cons(2)).to all(include(:none))
       expect(objects.size).to eq(200_000)
     end
   end
